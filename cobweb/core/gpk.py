@@ -3,7 +3,6 @@
 import json
 import os
 from dataclasses import dataclass
-from datetime import datetime
 from pathlib import Path
 
 from cobweb.core import host
@@ -78,18 +77,8 @@ def _is_web_app(entry: dict) -> bool:
     return entry["source"] == "local" and "--app-id=" in command and "chrom" in command
 
 
-def _install_dates(list_text: str) -> dict[tuple[str, str], datetime]:
-    """Map (source, package) to install date from `gpk list --json`."""
-    dates = {}
-    for package in parse_envelope(list_text)[2]:
-        if installed_at := package.get("installed_at"):
-            dates[package["source"], package["name"]] = datetime.fromisoformat(installed_at)
-    return dates
-
-
-def load_apps(apps_text: str, list_text: str | None = None) -> list[App]:
-    """Turn `gpk apps --json` (and optionally `gpk list --json`) into visible apps."""
-    dates = _install_dates(list_text) if list_text else {}
+def load_apps(apps_text: str) -> list[App]:
+    """Turn `gpk apps --json` into visible apps."""
     apps = []
     for entry in parse_envelope(apps_text)[2]:
         if entry.get("no_display"):
@@ -112,7 +101,6 @@ def load_apps(apps_text: str, list_text: str | None = None) -> list[App]:
                 location=entry.get("location", ""),
                 icon=entry.get("icon", ""),
                 exec=entry.get("exec", ""),
-                install_date=dates.get((entry["source"], package)),
                 is_web_app=is_web_app,
             )
         )

@@ -5,6 +5,7 @@ import threading
 from gi.repository import Adw, Gio, GLib, GObject, Gtk
 
 from cobweb.core import gpk, inventory
+from cobweb.ui.app_page import AppPage
 from cobweb.ui.app_row import SOURCE_NAMES, AppRow
 
 GPK_URL = "https://github.com/neur0map/glazepkg"
@@ -60,8 +61,10 @@ class CobwebWindow(Adw.ApplicationWindow):
         factory.connect("setup", lambda _, list_item: list_item.set_child(AppRow()))
         factory.connect("bind", lambda _, list_item: list_item.get_child().bind(list_item.get_item().app))
         app_list = Gtk.ListView(
-            model=Gtk.NoSelection(model=self._sorted), factory=factory, show_separators=True
+            model=Gtk.NoSelection(model=self._sorted), factory=factory, show_separators=True,
+            single_click_activate=True,
         )
+        app_list.connect("activate", self._on_app_activated)
 
         self._error = Adw.StatusPage(icon_name="dialog-error-symbolic")
         retry = Gtk.Button(label="Retry", halign=Gtk.Align.CENTER, css_classes=["pill", "suggested-action"])
@@ -78,7 +81,7 @@ class CobwebWindow(Adw.ApplicationWindow):
 
         self._search = Gtk.SearchEntry(placeholder_text="Search apps", hexpand=True)
         self._search.connect("search-changed", lambda _: self._filter.changed(Gtk.FilterChange.DIFFERENT))
-        self._search.set_key_capture_widget(self)
+        self._search.set_key_capture_widget(self._stack)  # not while a details page is open
 
         sort_action = Gio.SimpleAction.new_stateful("sort", GLib.VariantType("s"), GLib.Variant("s", self._order))
         sort_action.connect("change-state", self._on_sort_changed)
@@ -93,9 +96,16 @@ class CobwebWindow(Adw.ApplicationWindow):
         )
         view = Adw.ToolbarView(content=self._stack)
         view.add_top_bar(header)
-        self._content_page = Adw.NavigationPage(title="All apps", child=view)
+        self._list_page = Adw.NavigationPage(title="All apps", child=view)
+        # Details pages are pushed on top; the list keeps its search and scroll position.
+        self._navigation = Adw.NavigationView()
+        self._navigation.add(self._list_page)
+        self._content_page = Adw.NavigationPage(title="All apps", child=self._navigation)
         self._state = "loading"
         return self._content_page
+
+    def _on_app_activated(self, _, position):
+        self._navigation.push(AppPage(self._sorted.get_item(position).app))
 
     def _compare(self, first, second, *_):
         a, b = (inventory.sort_key(item.app, self._order) for item in (first, second))
@@ -108,6 +118,8 @@ class CobwebWindow(Adw.ApplicationWindow):
         self._page = key
         self._source = key if key in inventory.SOURCES else None
         self._content_page.set_title(dict(PAGES)[key])
+        self._list_page.set_title(dict(PAGES)[key])
+        self._navigation.pop_to_page(self._list_page)
         self._filter.changed(Gtk.FilterChange.DIFFERENT)
         self._show_list()
 

@@ -17,7 +17,7 @@ def _gpk_output(path: str, command: str) -> str:
 def load() -> list[App]:
     """Slow (runs host commands): never call it on the UI thread."""
     path = gpk.detect().path
-    apps = gpk.load_apps(_gpk_output(path, "apps"), _gpk_output(path, "list"))
+    apps = gpk.load_apps(_gpk_output(path, "apps"))
     sizes.apply_sizes(apps)
     usage.apply_usage(apps)
     usage.apply_install_dates(apps)

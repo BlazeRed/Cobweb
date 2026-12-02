@@ -106,13 +106,16 @@ def parse_dpkg_log(text: str) -> dict[str, datetime]:
 
 
 def apply_install_dates(apps: list[App]) -> None:
-    """Fill the install dates that `gpk list` did not give for apt apps. Best effort."""
-    missing = [app for app in apps if app.source == "apt" and app.install_date is None]
-    if not missing:
+    """Fill apt install dates from the dpkg logs. Best effort.
+
+    gpk's `installed_at` is not used: it is the time of gpk's own scan.
+    """
+    apt_apps = [app for app in apps if app.source == "apt"]
+    if not apt_apps:
         return
     # ponytail: dpkg logs are rotated away after about a year; older installs stay None.
     dates = parse_dpkg_log(host.run(["sh", "-c", "zcat -f /var/log/dpkg.log*"]).stdout)
-    for app in missing:
+    for app in apt_apps:
         app.install_date = dates.get(app.package)
 
 
