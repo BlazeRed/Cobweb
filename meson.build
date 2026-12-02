@@ -17,6 +17,8 @@ configure_file(
   install_mode: 'rwxr-xr-x',
 )
 
-install_subdir('cobweb', install_dir: pkgdatadir, exclude_directories: ['__pycache__'])
+install_subdir('cobweb', install_dir: pkgdatadir, exclude_directories: ['__pycache__', 'core/__pycache__'])
 
 subdir('data')
+
+test('unit', python, args: ['-m', 'unittest', '-v'], workdir: meson.project_source_root())
