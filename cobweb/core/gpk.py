@@ -119,17 +119,22 @@ def load_apps(apps_text: str, list_text: str | None = None) -> list[App]:
     return apps
 
 
+def _megabytes(size: int | None) -> str:
+    return "?" if size is None else f"{size / 10**6:.1f} MB"
+
+
 def _main() -> None:
     """Print the apps on this system: python3 -m cobweb.core.gpk"""
-    from cobweb.core import usage
+    from cobweb.core import sizes, usage
 
     path = detect().path
     outputs = [host.run([path, command, "--json"], timeout=300).stdout for command in ("apps", "list")]
     apps = load_apps(*outputs)
+    sizes.apply_sizes(apps)
     usage.apply_usage(apps)
     usage.apply_install_dates(apps)
     for app in sorted(apps, key=lambda app: app.name.casefold()):
-        print(f"{app.source:8} {app.name[:40]:40} {app.version[:24]:24} {usage.last_used_label(app)}")
+        print(f"{app.source:8} {app.name[:40]:40} {app.version[:24]:24} {_megabytes(app.size_bytes):>10} {usage.last_used_label(app)}")
     print(f"{len(apps)} apps")
 
 
