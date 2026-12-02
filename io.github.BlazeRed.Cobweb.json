@@ -9,7 +9,12 @@
     "--socket=wayland",
     "--socket=fallback-x11",
     "--device=dri",
-    "--talk-name=org.freedesktop.Flatpak"
+    "--talk-name=org.freedesktop.Flatpak",
+    "--filesystem=host-os:ro",
+    "--filesystem=/snap:ro",
+    "--filesystem=/var/lib/flatpak:ro",
+    "--filesystem=xdg-data/flatpak:ro",
+    "--filesystem=xdg-data/icons:ro"
   ],
   "modules": [
     {

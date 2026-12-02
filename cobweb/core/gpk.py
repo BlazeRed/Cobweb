@@ -125,14 +125,9 @@ def _megabytes(size: int | None) -> str:
 
 def _main() -> None:
     """Print the apps on this system: python3 -m cobweb.core.gpk"""
-    from cobweb.core import sizes, usage
+    from cobweb.core import inventory, usage
 
-    path = detect().path
-    outputs = [host.run([path, command, "--json"], timeout=300).stdout for command in ("apps", "list")]
-    apps = load_apps(*outputs)
-    sizes.apply_sizes(apps)
-    usage.apply_usage(apps)
-    usage.apply_install_dates(apps)
+    apps = inventory.load()
     for app in sorted(apps, key=lambda app: app.name.casefold()):
         print(f"{app.source:8} {app.name[:40]:40} {app.version[:24]:24} {_megabytes(app.size_bytes):>10} {usage.last_used_label(app)}")
     print(f"{len(apps)} apps")
