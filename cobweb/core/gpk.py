@@ -111,6 +111,7 @@ def load_apps(apps_text: str, list_text: str | None = None) -> list[App]:
                 size_bytes=size,
                 location=entry.get("location", ""),
                 icon=entry.get("icon", ""),
+                exec=entry.get("exec", ""),
                 install_date=dates.get((entry["source"], package)),
                 is_web_app=is_web_app,
             )
@@ -120,11 +121,15 @@ def load_apps(apps_text: str, list_text: str | None = None) -> list[App]:
 
 def _main() -> None:
     """Print the apps on this system: python3 -m cobweb.core.gpk"""
+    from cobweb.core import usage
+
     path = detect().path
     outputs = [host.run([path, command, "--json"], timeout=300).stdout for command in ("apps", "list")]
     apps = load_apps(*outputs)
+    usage.apply_usage(apps)
+    usage.apply_install_dates(apps)
     for app in sorted(apps, key=lambda app: app.name.casefold()):
-        print(f"{app.source:8} {app.name[:40]:40} {app.version}")
+        print(f"{app.source:8} {app.name[:40]:40} {app.version[:24]:24} {usage.last_used_label(app)}")
     print(f"{len(apps)} apps")
 
 
