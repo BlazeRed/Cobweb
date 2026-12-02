@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Cobweb
+Comment=Find and remove apps you no longer use
+Exec=cobweb
+Icon=io.github.BlazeRed.Cobweb
+Terminal=false
+Type=Application
+Categories=GNOME;GTK;System;PackageManager;
+Keywords=apps;cleanup;uninstall;unused;disk;apt;snap;flatpak;appimage;
+StartupNotify=true

@@ -1,0 +1,35 @@
+{
+  "id": "io.github.BlazeRed.Cobweb",
+  "runtime": "org.gnome.Platform",
+  "runtime-version": "51",
+  "sdk": "org.gnome.Sdk",
+  "command": "cobweb",
+  "finish-args": [
+    "--share=ipc",
+    "--socket=wayland",
+    "--socket=fallback-x11",
+    "--device=dri",
+    "--talk-name=org.freedesktop.Flatpak"
+  ],
+  "modules": [
+    {
+      "name": "cobweb",
+      "buildsystem": "meson",
+      "run-tests": true,
+      "sources": [
+        {
+          "type": "dir",
+          "path": ".",
+          "skip": [
+            ".git",
+            ".flatpak-builder",
+            "build-dir",
+            "repo",
+            "PLAN.md",
+            "IMPLEMENTATION.md"
+          ]
+        }
+      ]
+    }
+  ]
+}
