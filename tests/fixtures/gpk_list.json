@@ -1,0 +1,24 @@
+{
+  "gpk_version": "dev",
+  "schema": 1,
+  "data": [
+    {
+      "name": "gnome-calculator",
+      "version": "1:46.3-1ubuntu1",
+      "source": "apt",
+      "installed_at": "2024-10-22T16:29:32.037802784+02:00"
+    },
+    {
+      "name": "firefox",
+      "version": "140.0",
+      "source": "snap",
+      "installed_at": "2025-06-03T12:45:18.18453131+02:00"
+    },
+    {
+      "name": "Zed",
+      "version": "",
+      "source": "local",
+      "installed_at": "2026-10-12T12:26:52.667465675+02:00"
+    }
+  ]
+}

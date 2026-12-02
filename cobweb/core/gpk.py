@@ -3,9 +3,11 @@
 import json
 import os
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 
 from cobweb.core import host
+from cobweb.core.models import App
 
 SUPPORTED_SCHEMAS = {1}
 
@@ -68,3 +70,63 @@ def detect() -> Gpk:
         raise GpkError(f"{path} failed: {result.stderr.strip() or f'exit code {result.returncode}'}")
     version, schema, _ = parse_envelope(result.stdout)
     return Gpk(path=path, version=version, schema=schema)
+
+
+def _is_web_app(entry: dict) -> bool:
+    """A Chrome or Chromium PWA: a local launcher that opens the browser with --app-id."""
+    command = entry.get("exec", "")
+    return entry["source"] == "local" and "--app-id=" in command and "chrom" in command
+
+
+def _install_dates(list_text: str) -> dict[tuple[str, str], datetime]:
+    """Map (source, package) to install date from `gpk list --json`."""
+    dates = {}
+    for package in parse_envelope(list_text)[2]:
+        if installed_at := package.get("installed_at"):
+            dates[package["source"], package["name"]] = datetime.fromisoformat(installed_at)
+    return dates
+
+
+def load_apps(apps_text: str, list_text: str | None = None) -> list[App]:
+    """Turn `gpk apps --json` (and optionally `gpk list --json`) into visible apps."""
+    dates = _install_dates(list_text) if list_text else {}
+    apps = []
+    for entry in parse_envelope(apps_text)[2]:
+        if entry.get("no_display"):
+            continue
+        is_web_app = _is_web_app(entry)
+        package = entry.get("package", "")
+        # gpk omits the size (or reports "?") when it does not know it. For a PWA
+        # it reports the whole browser, but the app itself takes no real space.
+        size = 0 if is_web_app else entry.get("size_bytes")
+        if entry.get("size") == "?" and not is_web_app:
+            size = None
+        apps.append(
+            App(
+                desktop_id=entry["desktop_id"],
+                name=entry["name"],
+                source=entry["source"],
+                package=package,
+                version=entry.get("version", ""),
+                size_bytes=size,
+                location=entry.get("location", ""),
+                icon=entry.get("icon", ""),
+                install_date=dates.get((entry["source"], package)),
+                is_web_app=is_web_app,
+            )
+        )
+    return apps
+
+
+def _main() -> None:
+    """Print the apps on this system: python3 -m cobweb.core.gpk"""
+    path = detect().path
+    outputs = [host.run([path, command, "--json"], timeout=300).stdout for command in ("apps", "list")]
+    apps = load_apps(*outputs)
+    for app in sorted(apps, key=lambda app: app.name.casefold()):
+        print(f"{app.source:8} {app.name[:40]:40} {app.version}")
+    print(f"{len(apps)} apps")
+
+
+if __name__ == "__main__":
+    _main()
