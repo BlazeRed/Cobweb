@@ -1,4 +1,4 @@
-project('cobweb', version: '0.1.0', meson_version: '>= 1.0')
+project('cobweb', version: '0.2.0', meson_version: '>= 1.0')
 
 app_id = 'io.github.BlazeRed.Cobweb'
 pkgdatadir = get_option('prefix') / get_option('datadir') / 'cobweb'
