@@ -1,5 +1,7 @@
 """Load every app with all its details, then filter and sort the result."""
 
+from pathlib import Path
+
 from cobweb.core import gpk, host, sizes, usage
 from cobweb.core.models import App
 
@@ -25,6 +27,15 @@ def load(fresh: bool = False) -> list[App]:
     usage.apply_usage(apps)
     usage.apply_install_dates(apps)
     return apps
+
+
+def export(target: Path) -> None:
+    """Slow. Save gpk's list of every installed package as JSON.
+
+    gpk prints it and Cobweb writes the file: the path from the file chooser
+    can be a sandbox path that is only meant for Cobweb.
+    """
+    target.write_text(_gpk_output(gpk.find(), "export", "--no-cache", "-q"), encoding="utf-8")
 
 
 def matches(app: App, query: str, source: str | None) -> bool:

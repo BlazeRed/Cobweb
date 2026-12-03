@@ -1,6 +1,8 @@
 import subprocess
+import tempfile
 import unittest
 from datetime import datetime, timezone
+from pathlib import Path
 from unittest import mock
 
 from cobweb.core import gpk, inventory
@@ -42,6 +44,15 @@ class LoadTest(unittest.TestCase):
             with mock.patch.object(inventory.host, "run", return_value=failed):
                 with self.assertRaisesRegex(gpk.GpkError, "boom"):
                     inventory.load()
+
+
+class ExportTest(unittest.TestCase):
+    def test_writes_gpk_output_to_file(self):
+        done = subprocess.CompletedProcess([], 0, '{"data": []}', "")
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(gpk, "find", return_value="gpk"):
+            with mock.patch.object(inventory.host, "run", return_value=done):
+                inventory.export(Path(folder) / "list.json")
+            self.assertEqual((Path(folder) / "list.json").read_text(), '{"data": []}')
 
 
 if __name__ == "__main__":

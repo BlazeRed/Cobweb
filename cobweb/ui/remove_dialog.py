@@ -8,7 +8,7 @@ from gi.repository import Adw, GLib, Gtk, Pango
 from cobweb.core import remove
 
 
-def _in_thread(work, done) -> None:
+def in_thread(work, done) -> None:
     """Run work() off the UI thread, then call done(result, error) on it."""
 
     def worker():
@@ -18,11 +18,11 @@ def _in_thread(work, done) -> None:
             result, error = None, caught
         GLib.idle_add(done, result, error)
 
-    # Not a daemon: quitting must not abandon a running removal.
+    # Not a daemon: quitting must not abandon a running removal or export.
     threading.Thread(target=worker).start()
 
 
-def _show_error(window, heading: str, message: str) -> None:
+def show_error(window, heading: str, message: str) -> None:
     label = Gtk.Label(label=message, wrap=True, selectable=True, xalign=0, css_classes=["monospace"])
     scrolled = Gtk.ScrolledWindow(child=label, propagate_natural_height=True, max_content_height=240)
     dialog = Adw.AlertDialog(heading=heading, extra_child=scrolled)
@@ -59,7 +59,7 @@ def start(window, title: str, size: int | None, make_plan, finished) -> None:
 
     def planned_(planned, error):
         if error:
-            _show_error(window, f"Cannot Remove {title}", str(error))
+            show_error(window, f"Cannot Remove {title}", str(error))
             finished(False)
             return
         dialog, snapshot = _preview(title, size, planned)
@@ -80,7 +80,7 @@ def start(window, title: str, size: int | None, make_plan, finished) -> None:
         def removed(done, error):
             toast.dismiss()
             if error:
-                _show_error(window, f"Could Not Remove {title}", str(error))
+                show_error(window, f"Could Not Remove {title}", str(error))
             else:
                 message = f"{title} removed" if done else "Removal cancelled"
                 window.toasts.add_toast(Adw.Toast(title=GLib.markup_escape_text(message)))
@@ -88,6 +88,6 @@ def start(window, title: str, size: int | None, make_plan, finished) -> None:
             finished(bool(done or error))
             application.release()
 
-        _in_thread(lambda: remove.run(planned, save), removed)
+        in_thread(lambda: remove.run(planned, save), removed)
 
-    _in_thread(make_plan, planned_)
+    in_thread(make_plan, planned_)

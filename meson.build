@@ -20,5 +20,6 @@ configure_file(
 install_subdir('cobweb', install_dir: pkgdatadir, exclude_directories: ['__pycache__', 'core/__pycache__', 'ui/__pycache__'])
 
 subdir('data')
+import('gnome').post_install(glib_compile_schemas: true)
 
 test('unit', python, args: ['-m', 'unittest', '-v'], workdir: meson.project_source_root())

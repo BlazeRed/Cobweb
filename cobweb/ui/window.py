@@ -1,6 +1,7 @@
 """Main window: sidebar on the left, app list on the right."""
 
 import threading
+from pathlib import Path
 
 from gi.repository import Adw, Gio, GLib, GObject, Gtk
 
@@ -31,6 +32,13 @@ class CobwebWindow(Adw.ApplicationWindow):
         self._suggestions = []
         self._apps = []
         self._removing = False
+        self._found = None
+        self._settings = Gio.Settings(schema_id=application.get_application_id())
+        self._settings.connect("changed::unused-days", lambda *_: self._on_unused_days_changed())
+        for name, handler in (("save-list", self._save_list), ("preferences", self._show_preferences)):
+            action = Gio.SimpleAction(name=name)
+            action.connect("activate", lambda *_, handler=handler: handler())
+            self.add_action(action)
 
         self._store = Gio.ListStore(item_type=AppItem)
         self._filter = Gtk.CustomFilter.new(
@@ -57,7 +65,14 @@ class CobwebWindow(Adw.ApplicationWindow):
         self._sidebar_list.connect("row-selected", self._on_page_selected)
 
         view = Adw.ToolbarView(content=Gtk.ScrolledWindow(child=self._sidebar_list))
-        view.add_top_bar(Adw.HeaderBar())
+        menu = Gio.Menu()
+        menu.append("Save List…", "win.save-list")
+        menu.append("Preferences", "win.preferences")
+        header = Adw.HeaderBar()
+        header.pack_end(Gtk.MenuButton(
+            icon_name="open-menu-symbolic", tooltip_text="Main Menu", menu_model=menu, primary=True
+        ))
+        view.add_top_bar(header)
         return Adw.NavigationPage(title="Cobweb", child=view)
 
     def _build_content(self):
@@ -138,6 +153,42 @@ class CobwebWindow(Adw.ApplicationWindow):
             self._navigation.pop_to_page(self._list_page)
             self._load(fresh=True)
 
+    def _save_list(self):
+        chooser = Gtk.FileDialog(title="Save List", initial_name="cobweb-apps.json")
+        chooser.save(self, None, self._on_save_chosen)
+
+    def _on_save_chosen(self, chooser, result):
+        try:
+            target = Path(chooser.save_finish(result).get_path())
+        except GLib.Error:  # dismissed
+            return
+
+        def saved(_, error):
+            if error:
+                remove_dialog.show_error(self, "Could Not Save the List", str(error))
+            else:
+                self.toasts.add_toast(Adw.Toast(title="List saved"))
+
+        remove_dialog.in_thread(lambda: inventory.export(target), saved)
+
+    def _show_preferences(self):
+        days = Adw.SpinRow.new_with_range(1, 3650, 1)
+        days.set_title("Unused after")
+        days.set_subtitle("Days without use")
+        self._settings.bind("unused-days", days, "value", Gio.SettingsBindFlags.DEFAULT)
+        group = Adw.PreferencesGroup(title="Suggestions")
+        group.add(days)
+        page = Adw.PreferencesPage()
+        page.add(group)
+        dialog = Adw.PreferencesDialog()
+        dialog.add(page)
+        dialog.present(self)
+
+    def _on_unused_days_changed(self):
+        if self._state == "ready":
+            self._navigation.pop_to_page(self._list_page)
+            self._show_suggestions()
+
     def _compare(self, first, second, *_):
         a, b = (inventory.sort_key(item.app, self._order) for item in (first, second))
         return (a > b) - (a < b)
@@ -184,28 +235,36 @@ class CobwebWindow(Adw.ApplicationWindow):
         try:
             apps = inventory.load(fresh)
             found = facts.collect(apps)
-            suggestions = rules.suggest(apps, found)
         except Exception as error:  # anything else would leave the spinner forever
             GLib.idle_add(self._on_load_failed, error)
         else:
-            GLib.idle_add(self._on_loaded, apps, found.runtimes, suggestions)
+            GLib.idle_add(self._on_loaded, apps, found)
 
-    def _on_loaded(self, apps, runtimes, suggestions):
+    def _replace_page(self, name, page):
+        if old := self._stack.get_child_by_name(name):
+            self._stack.remove(old)
+        self._stack.add_named(page, name)
+
+    def _show_suggestions(self):
+        """Also runs when the threshold changes: the rules are pure and fast."""
+        self._suggestions = rules.suggest(self._apps, self._found, days=self._settings.get_int("unused-days"))
+        self._replace_page("suggestions", pages.suggestions_page(self._suggestions, self._remove_suggestion))
+        self._counts["suggestions"].set_label(str(len(self._suggestions)))
+        self._show_list()
+
+    def _on_loaded(self, apps, found):
         self._state = "ready"
-        self._suggestions = suggestions
         self._apps = apps
+        self._found = found
         names = {app.package: app.name for app in apps}
-        for name, page in (
-            ("suggestions", pages.suggestions_page(suggestions, self._remove_suggestion)),
-            ("runtimes", pages.runtimes_page(runtimes, names)),
-        ):
-            if old := self._stack.get_child_by_name(name):
-                self._stack.remove(old)
-            self._stack.add_named(page, name)
+        self._replace_page("runtimes", pages.runtimes_page(found.runtimes, names))
+        self._show_suggestions()
         self._store.splice(0, self._store.get_n_items(), [AppItem(app) for app in apps])
-        counts = {"suggestions": len(suggestions), "runtimes": len(runtimes)}
         for key, label in self._counts.items():
-            label.set_label(str(counts.get(key, sum(1 for app in apps if key in ("all", app.source)))))
+            if key == "runtimes":
+                label.set_label(str(len(found.runtimes)))
+            elif key != "suggestions":
+                label.set_label(str(sum(1 for app in apps if key in ("all", app.source))))
         self._show_list()
 
     def _install_gpk(self):

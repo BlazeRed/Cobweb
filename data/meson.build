@@ -8,6 +8,8 @@ install_data(
   install_dir: get_option('datadir') / 'icons/hicolor/scalable/apps',
 )
 
+install_data(app_id + '.gschema.xml', install_dir: get_option('datadir') / 'glib-2.0/schemas')
+
 desktop_file_validate = find_program('desktop-file-validate', required: false)
 if desktop_file_validate.found()
   test('validate-desktop', desktop_file_validate, args: [desktop_file])
