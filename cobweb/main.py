@@ -1,10 +1,14 @@
 import sys
+from pathlib import Path
 
 import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw  # noqa: E402
+from gi.repository import Adw, Gdk, Gtk  # noqa: E402
+
+from cobweb.ui import icons  # noqa: E402
+from cobweb.ui.window import CobwebWindow  # noqa: E402
 
 APP_ID = "io.github.BlazeRed.Cobweb"
 
@@ -13,25 +17,18 @@ class CobwebApplication(Adw.Application):
     def __init__(self):
         super().__init__(application_id=APP_ID)
 
-    def do_activate(self):
-        window = self.props.active_window or self._create_window()
-        window.present()
+    def do_startup(self):
+        Adw.Application.do_startup(self)
+        css = Gtk.CssProvider()
+        css.load_from_path(str(Path(__file__).parent / "ui" / "style.css"))
+        Gtk.StyleContext.add_provider_for_display(
+            Gdk.Display.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+        icons.add_host_search_paths()
 
-    def _create_window(self):
-        placeholder = Adw.StatusPage(
-            icon_name=APP_ID,
-            title="Cobweb",
-            description="Nothing here yet.",
-        )
-        toolbar_view = Adw.ToolbarView(content=placeholder)
-        toolbar_view.add_top_bar(Adw.HeaderBar())
-        return Adw.ApplicationWindow(
-            application=self,
-            title="Cobweb",
-            default_width=960,
-            default_height=640,
-            content=toolbar_view,
-        )
+    def do_activate(self):
+        window = self.props.active_window or CobwebWindow(self)
+        window.present()
 
 
 def main():

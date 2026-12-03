@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="io.github.BlazeRed.Cobweb" path="/io/github/BlazeRed/Cobweb/">
+    <key name="unused-days" type="i">
+      <range min="1" max="3650"/>
+      <default>90</default>
+      <summary>Days without use before an app counts as unused</summary>
+    </key>
+    <key name="color-apt" type="s">
+      <default>'#ffbe6f'</default>
+      <summary>Color of the apt source, as #rrggbb</summary>
+    </key>
+    <key name="color-snap" type="s">
+      <default>'#f9f06b'</default>
+      <summary>Color of the snap source, as #rrggbb</summary>
+    </key>
+    <key name="color-flatpak" type="s">
+      <default>'#99c1f1'</default>
+      <summary>Color of the flatpak source, as #rrggbb</summary>
+    </key>
+    <key name="color-appimage" type="s">
+      <default>'#8ff0a4'</default>
+      <summary>Color of the appimage source, as #rrggbb</summary>
+    </key>
+    <key name="color-local" type="s">
+      <default>'#deddda'</default>
+      <summary>Color of the local source, as #rrggbb</summary>
+    </key>
+    <key name="never-suggest" type="as">
+      <default>[]</default>
+      <summary>Apps never suggested for removal, as source:package</summary>
+    </key>
+    <key name="sort-order" type="s">
+      <choices>
+        <choice value="name"/>
+        <choice value="size"/>
+        <choice value="last-used"/>
+      </choices>
+      <default>'name'</default>
+      <summary>Order of the app list</summary>
+    </key>
+    <key name="snapshot-before-remove" type="b">
+      <default>false</default>
+      <summary>Tick the snapshot box in the Remove dialog</summary>
+    </key>
+    <key name="color-scheme" type="s">
+      <choices>
+        <choice value="system"/>
+        <choice value="light"/>
+        <choice value="dark"/>
+      </choices>
+      <default>'dark'</default>
+      <summary>Light or dark style</summary>
+    </key>
+    <key name="check-updates" type="b">
+      <default>true</default>
+      <summary>Ask GitHub at startup whether a newer Cobweb exists</summary>
+    </key>
+  </schema>
+</schemalist>

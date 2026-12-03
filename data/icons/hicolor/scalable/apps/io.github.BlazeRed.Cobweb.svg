@@ -1,12 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
-  <!-- Placeholder icon until the real logo (M13). -->
-  <rect x="8" y="8" width="112" height="112" rx="24" fill="#3d3846"/>
-  <g fill="none" stroke="#deddda" stroke-width="2.5" stroke-linecap="round">
-    <path d="M64 20V108M20 64H108M33 33L95 95M95 33L33 95"/>
-    <path d="M64 34L85 43L94 64L85 85L64 94L43 85L34 64L43 43Z"/>
-    <path d="M64 50L74 54L78 64L74 74L64 78L54 74L50 64L54 54Z"/>
-    <path d="M64 20V58"/>
+  <!-- Tile with a darker bottom edge, GNOME style. -->
+  <rect x="12" y="18" width="104" height="104" rx="22" fill="#241f31"/>
+  <rect x="12" y="14" width="104" height="104" rx="22" fill="#3d3846"/>
+  <clipPath id="tile"><rect x="12" y="14" width="104" height="104" rx="22"/></clipPath>
+  <path clip-path="url(#tile)" d="M64 66L144.0 66.0M64 66L120.6 122.6M64 66L64.0 146.0M64 66L7.4 122.6M64 66L-16.0 66.0M64 66L7.4 9.4M64 66L64.0 -14.0M64 66L120.6 9.4M77.0 66.0Q74.0 70.1 73.2 75.2Q68.1 76.0 64.0 79.0Q59.9 76.0 54.8 75.2Q54.0 70.1 51.0 66.0Q54.0 61.9 54.8 56.8Q59.9 56.0 64.0 53.0Q68.1 56.0 73.2 56.8Q74.0 61.9 77.0 66.0M91.0 66.0Q84.7 74.6 83.1 85.1Q72.6 86.7 64.0 93.0Q55.4 86.7 44.9 85.1Q43.3 74.6 37.0 66.0Q43.3 57.4 44.9 46.9Q55.4 45.3 64.0 39.0Q72.6 45.3 83.1 46.9Q84.7 57.4 91.0 66.0M106.0 66.0Q96.2 79.3 93.7 95.7Q77.3 98.2 64.0 108.0Q50.7 98.2 34.3 95.7Q31.8 79.3 22.0 66.0Q31.8 52.7 34.3 36.3Q50.7 33.8 64.0 24.0Q77.3 33.8 93.7 36.3Q96.2 52.7 106.0 66.0M121.0 66.0Q107.7 84.1 104.3 106.3Q82.1 109.7 64.0 123.0Q45.9 109.7 23.7 106.3Q20.3 84.1 7.0 66.0Q20.3 47.9 23.7 25.7Q45.9 22.3 64.0 9.0Q82.1 22.3 104.3 25.7Q107.7 47.9 121.0 66.0M136.0 66.0Q119.2 88.9 114.9 116.9Q86.9 121.2 64.0 138.0Q41.1 121.2 13.1 116.9Q8.8 88.9 -8.0 66.0Q8.8 43.1 13.1 15.1Q41.1 10.8 64.0 -6.0Q86.9 10.8 114.9 15.1Q119.2 43.1 136.0 66.0" fill="none" stroke="#9a9996" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- A small spider resting on the web, head toward the middle. -->
+  <g transform="translate(86 85) rotate(131) scale(0.8)">
+    <g fill="none" stroke="#ff7800" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M-3 -3L-10 -9L-10 -15M-4 -1L-13 -4L-17 -10M-4 2L-13 4L-17 11M-3 4L-9 10L-9 17"/>
+      <path d="M3 -3L10 -9L10 -15M4 -1L13 -4L17 -10M4 2L13 4L17 11M3 4L9 10L9 17"/>
+    </g>
+    <ellipse cx="0" cy="-2" rx="7" ry="8" fill="#ff7800"/>
+    <circle cx="0" cy="8" r="4.5" fill="#e66100"/>
   </g>
-  <circle cx="64" cy="64" r="9" fill="#e66100"/>
-  <circle cx="64" cy="53" r="5" fill="#e66100"/>
 </svg>

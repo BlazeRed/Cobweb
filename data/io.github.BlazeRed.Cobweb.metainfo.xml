@@ -11,6 +11,15 @@
       AppImage or a manual install), shows how much each app is used, and
       suggests what you can remove to free disk space.
     </p>
+    <ul>
+      <li>See all your apps in one list, with size and last use</li>
+      <li>Find unused apps and runtimes, old Snap versions and duplicates</li>
+      <li>Check what will be removed, and the exact command, before you confirm</li>
+      <li>Save the list of installed packages to a file</li>
+    </ul>
+    <p>
+      Cobweb uses gpk to read the installed packages and can download it for you.
+    </p>
   </description>
   <developer id="io.github.blazered">
     <name>BlazeRed</name>
@@ -18,8 +27,22 @@
   <launchable type="desktop-id">io.github.BlazeRed.Cobweb.desktop</launchable>
   <url type="homepage">https://github.com/BlazeRed/Cobweb</url>
   <url type="bugtracker">https://github.com/BlazeRed/Cobweb/issues</url>
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/BlazeRed/Cobweb/main/data/screenshots/suggestions.png</image>
+      <caption>What you can remove, and how much space it frees</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/BlazeRed/Cobweb/main/data/screenshots/apps.png</image>
+      <caption>All apps with source, size and last use</caption>
+    </screenshot>
+  </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
-    <release version="0.1.0" date="2026-12-02"/>
+    <release version="0.1.0" date="2026-12-03">
+      <description>
+        <p>First release.</p>
+      </description>
+    </release>
   </releases>
 </component>

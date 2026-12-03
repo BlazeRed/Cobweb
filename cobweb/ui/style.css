@@ -1,0 +1,19 @@
+/* Adwaita paints the About version in the accent colour, which can look like an error. */
+.app-version { color: @window_fg_color; background: alpha(@window_fg_color, 0.1); }
+.source-pill {
+  border-radius: 99px;
+  padding: 2px 8px;
+  font-size: smaller;
+  font-weight: bold;
+}
+
+.command {
+  padding: 12px;
+}
+
+.source-dot { min-width: 10px; min-height: 10px; margin: 0 3px; border-radius: 99px; }
+.sidebar-row { padding: 6px 4px; }
+.summary { padding: 20px; }
+.item-row { padding: 8px 12px; }
+.remove-button { background: alpha(@destructive_bg_color, 0.16); color: @destructive_color; }
+.remove-button:hover { background: alpha(@destructive_bg_color, 0.26); }
