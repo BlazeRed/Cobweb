@@ -14,6 +14,8 @@ class SnapRevision:
     name: str
     revision: str
     size_bytes: int
+    version: str = ""
+    current: str = ""  # version of the revision in use
 
 
 @dataclass(frozen=True)
@@ -22,6 +24,7 @@ class Runtime:
     name: str  # snap name, or flatpak ref
     size_bytes: int
     users: tuple[str, ...]  # empty: nothing uses it
+    version: str = ""  # snaps only; a flatpak ref already names its branch
 
 
 @dataclass
@@ -118,15 +121,23 @@ def _collect_snaps(facts: Facts) -> None:
     current = sizes.parse_snap_list(sizes._output(["snap", "list", "--unicode=never"]))
     if not current:
         return
-    disabled = parse_disabled_revisions(sizes._output(["snap", "list", "--all", "--unicode=never"]))
+    everything = sizes._output(["snap", "list", "--all", "--unicode=never"])
+    disabled = parse_disabled_revisions(everything)
+    versions = {(row[0], row[2]): row[1] for row in map(str.split, everything.splitlines()) if len(row) >= 3}
     yamls = {name: sizes._output(["cat", f"/snap/{name}/current/meta/snap.yaml"]) for name in current}
     users = snap_runtimes(yamls, sizes._output(["snap", "connections", "--all"]))
     files = _file_sizes(
         [_snap_file(*item) for item in disabled] + [_snap_file(name, current[name][1]) for name in users]
     )
-    facts.old_revisions = [SnapRevision(*item, files.get(_snap_file(*item), 0)) for item in disabled]
+    facts.old_revisions = [
+        SnapRevision(*item, files.get(_snap_file(*item), 0), versions[item], current.get(item[0], ("",))[0])
+        for item in disabled
+    ]
     facts.runtimes += [
-        Runtime("snap", name, files.get(_snap_file(name, current[name][1]), 0), found)
+        Runtime(
+            "snap", name, files.get(_snap_file(name, current[name][1]), 0), found,
+            f"{current[name][0]} (revision {current[name][1]})",
+        )
         for name, found in users.items()
     ]
 

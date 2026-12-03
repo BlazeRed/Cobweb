@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from fnmatch import fnmatch
 
-from cobweb.core.facts import Facts
+from cobweb.core.facts import Facts, SnapRevision
 from cobweb.core.models import App
 
 UNUSED_DAYS = 90
@@ -107,10 +107,16 @@ def unused(groups: list[list[App]], installed_before: dict, now: datetime, days:
     return [suggestion for _, suggestion in sorted(ranked, key=lambda item: -item[0])]
 
 
+def _old_reason(old: SnapRevision) -> str:
+    if old.version and old.current:
+        return f"Old copy, version {old.version}; version {old.current} is in use and stays"
+    return "Old version that snap keeps"
+
+
 def old_revisions(facts: Facts) -> list[Suggestion]:
     return [
         Suggestion(
-            "old-revision", f"{old.name} (revision {old.revision})", "Old version that snap keeps",
+            "old-revision", f"{old.name} (revision {old.revision})", _old_reason(old),
             old.size_bytes, ("pkexec", "snap", "remove", old.name, f"--revision={old.revision}"),
         )
         for old in facts.old_revisions

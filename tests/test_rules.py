@@ -101,6 +101,8 @@ class SpaceRuleTest(unittest.TestCase):
         text = "Name Version Rev Tracking Publisher Notes\nfoo 2 11 latest x -\nfoo 1 10 latest x disabled,classic\n"
         self.assertEqual(facts.parse_disabled_revisions(text), [("foo", "10")])
         [found] = suggest([], old_revisions=[facts.SnapRevision("foo", "10", 5)])
+        [named] = suggest([], old_revisions=[facts.SnapRevision("foo", "10", 5, "1.0", "2.0")])
+        self.assertIn("version 1.0; version 2.0 is in use", named.reason)
         self.assertEqual(found.command, ("pkexec", "snap", "remove", "foo", "--revision=10"))
 
     def test_snap_runtime_users(self):

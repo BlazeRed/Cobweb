@@ -105,7 +105,11 @@ def runtimes_page(runtimes: list[Runtime], names: dict[str, str], suggestions: l
             users = ", ".join(sorted((names.get(user, user) for user in runtime.users), key=str.casefold))
             orphan = orphans.get((runtime.source, runtime.name))
             item = ItemRow(
-                "application-x-addon", runtime.name, f"Used by: {users}" if users else "Not used by any app",
+                "application-x-addon", runtime.name,
+                " · ".join(filter(None, (
+                    f"Version {runtime.version}" if runtime.version else "",
+                    f"Used by: {users}" if users else "Not used by any app",
+                ))),
                 runtime.source, GLib.format_size(runtime.size_bytes),
                 on_remove=(lambda orphan=orphan: on_remove(orphan)) if orphan else None,
             )
