@@ -9,14 +9,23 @@ import cobweb
 from cobweb.core import facts, gpk, install, inventory, remove, rules
 from cobweb.ui import pages, remove_dialog
 from cobweb.ui.app_page import AppPage
-from cobweb.ui.app_row import SOURCE_NAMES, AppRow
+from cobweb.ui.app_row import AppRow
 
 GPK_URL = "https://github.com/neur0map/glazepkg"
 REPO_URL = "https://github.com/BlazeRed/Cobweb"
 SORT_LABELS = {"name": "Name", "size": "Largest first", "last-used": "Least recently used"}
-# (key, title). Keys that are sources filter the app list.
-PAGES = [("suggestions", "Suggestions"), ("all", "All apps"), ("runtimes", "Runtimes")]
-PAGES += [(source, SOURCE_NAMES[source]) for source in inventory.SOURCES]
+# (key, title, icon). Keys that are sources filter the app list and show a colour dot.
+PAGES = [
+    ("suggestions", "Suggestions", "edit-clear-all-symbolic"),
+    ("all", "All Apps", "view-app-grid-symbolic"),
+    ("runtimes", "Runtimes", "application-x-addon-symbolic"),
+    ("apt", "apt", None),
+    ("snap", "Snap", None),
+    ("flatpak", "Flatpak", None),
+    ("appimage", "AppImage", None),
+    ("local", "Local", None),
+]
+TITLES = {key: title for key, title, _ in PAGES}
 
 
 class AppItem(GObject.Object):
@@ -54,30 +63,52 @@ class CobwebWindow(Adw.ApplicationWindow):
         split = Adw.NavigationSplitView(sidebar=self._build_sidebar(), content=self._build_content())
         self.toasts = Adw.ToastOverlay(child=split)
         self.set_content(self.toasts)
-        self._sidebar_list.select_row(self._sidebar_list.get_row_at_index(1))
+        self._sidebar_list.select_row(self._sidebar_list.get_row_at_index(0))
         self._load()
 
     def _build_sidebar(self):
         self._sidebar_list = Gtk.ListBox(css_classes=["navigation-sidebar"])
-        for key, title in PAGES:
-            box = Gtk.Box(spacing=6)
+        for key, title, icon in PAGES:
+            box = Gtk.Box(spacing=12, css_classes=["sidebar-row"])
+            if icon:
+                box.append(Gtk.Image(icon_name=icon))
+            else:
+                box.append(Gtk.Box(css_classes=["source-dot", key], valign=Gtk.Align.CENTER))
             box.append(Gtk.Label(label=title, xalign=0, hexpand=True))
             self._counts[key] = Gtk.Label(css_classes=["dim-label", "numeric"])
             box.append(self._counts[key])
             self._sidebar_list.append(Gtk.ListBoxRow(child=box, name=key))
+        self._sidebar_list.set_header_func(self._add_sources_heading)
         self._sidebar_list.connect("row-selected", self._on_page_selected)
 
         view = Adw.ToolbarView(content=Gtk.ScrolledWindow(child=self._sidebar_list))
         menu = Gio.Menu()
-        menu.append("Save List…", "win.save-list")
         menu.append("Preferences", "win.preferences")
         menu.append("About Cobweb", "win.about")
-        header = Adw.HeaderBar()
+        title = Gtk.Box(spacing=8, margin_start=6)
+        title.append(Gtk.Image(icon_name=self.get_application().get_application_id(), pixel_size=24))
+        title.append(Gtk.Label(label="Cobweb", css_classes=["heading"]))
+        header = Adw.HeaderBar(show_title=False)
+        header.pack_start(title)
         header.pack_end(Gtk.MenuButton(
             icon_name="open-menu-symbolic", tooltip_text="Main Menu", menu_model=menu, primary=True
         ))
         view.add_top_bar(header)
+        view.add_bottom_bar(Gtk.Button(
+            child=Adw.ButtonContent(
+                icon_name="document-save-symbolic", label="Export App List…", halign=Gtk.Align.START
+            ),
+            action_name="win.save-list", css_classes=["flat"],
+            margin_top=6, margin_bottom=6, margin_start=6, margin_end=6,
+        ))
         return Adw.NavigationPage(title="Cobweb", child=view)
+
+    def _add_sources_heading(self, row, _):
+        if row.get_name() == inventory.SOURCES[0] and not row.get_header():
+            row.set_header(Gtk.Label(
+                label="Sources", xalign=0, margin_top=12, margin_bottom=6, margin_start=10,
+                css_classes=["heading", "dim-label"],
+            ))
 
     def _build_content(self):
         factory = Gtk.SignalListItemFactory()
@@ -123,13 +154,16 @@ class CobwebWindow(Adw.ApplicationWindow):
         )
         self._header = header = Adw.HeaderBar(title_widget=self._search_box)
         header.pack_end(self._sort_button)
+        self._scan_button = Gtk.Button(icon_name="view-refresh-symbolic", tooltip_text="Scan Again")
+        self._scan_button.connect("clicked", lambda _: self._load(fresh=True))
+        header.pack_start(self._scan_button)
         view = Adw.ToolbarView(content=self._stack)
         view.add_top_bar(header)
-        self._list_page = Adw.NavigationPage(title="All apps", child=view)
+        self._list_page = Adw.NavigationPage(title="All Apps", child=view)
         # Details pages are pushed on top; the list keeps its search and scroll position.
         self._navigation = Adw.NavigationView()
         self._navigation.add(self._list_page)
-        self._content_page = Adw.NavigationPage(title="All apps", child=self._navigation)
+        self._content_page = Adw.NavigationPage(title="All Apps", child=self._navigation)
         self._state = "loading"
         return self._content_page
 
@@ -216,8 +250,8 @@ class CobwebWindow(Adw.ApplicationWindow):
         key = row.get_name()
         self._page = key
         self._source = key if key in inventory.SOURCES else None
-        self._content_page.set_title(dict(PAGES)[key])
-        self._list_page.set_title(dict(PAGES)[key])
+        self._content_page.set_title(TITLES[key])
+        self._list_page.set_title(TITLES[key])
         self._navigation.pop_to_page(self._list_page)
         self._filter.changed(Gtk.FilterChange.DIFFERENT)
         self._show_list()
@@ -235,6 +269,7 @@ class CobwebWindow(Adw.ApplicationWindow):
         # Search and sort only apply to the app list.
         self._header.set_title_widget(self._search_box if is_list else None)
         self._sort_button.set_visible(is_list)
+        self._scan_button.set_sensitive(self._state != "loading")
         if self._state != "ready":
             name = self._state
         elif not is_list:

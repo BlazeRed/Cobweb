@@ -14,3 +14,11 @@
 .command {
   padding: 12px;
 }
+
+.source-dot { min-width: 10px; min-height: 10px; margin: 0 3px; border-radius: 99px; }
+.source-dot.apt { background: @orange_1; }
+.source-dot.snap { background: @yellow_1; }
+.source-dot.flatpak { background: @blue_1; }
+.source-dot.appimage { background: @green_1; }
+.source-dot.local { background: @light_3; }
+.sidebar-row { padding: 6px 4px; }
