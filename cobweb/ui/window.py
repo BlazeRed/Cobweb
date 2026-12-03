@@ -6,7 +6,7 @@ from pathlib import Path
 from gi.repository import Adw, Gio, GLib, GObject, Gtk
 
 import cobweb
-from cobweb.core import facts, gpk, install, inventory, remove, rules, update
+from cobweb.core import colors, facts, gpk, install, inventory, remove, rules, update
 from cobweb.ui import layout, pages, pointer, preferences, remove_dialog, source_colors
 from cobweb.ui.app_page import AppPage
 from cobweb.ui.app_row import app_row
@@ -26,6 +26,8 @@ PAGES = [
     ("local", "Local", None),
 ]
 TITLES = {key: title for key, title, _ in PAGES}
+# Pages that are not a source filter.
+VIEWS = ("suggestions", "all", "runtimes")
 
 
 class AppItem(GObject.Object):
@@ -39,6 +41,7 @@ class CobwebWindow(Adw.ApplicationWindow):
         super().__init__(application=application, title="Cobweb", default_width=1100, default_height=700)
         self._source = None
         self._counts = {}
+        self._extra_sources = []  # sources found that are not in PAGES
         self._suggestions = []
         self._apps = []
         self._removing = False
@@ -49,9 +52,13 @@ class CobwebWindow(Adw.ApplicationWindow):
             self._settings.connect(f"changed::{key}", lambda _, key: self._on_rules_changed(key))
         self._settings.connect("changed::sort-order", lambda *_: self._on_sort_changed())
         self._settings.connect("changed::check-updates", lambda *_: self._check_updates())
+        self._settings.connect(
+            "changed::show-unremovable", lambda *_: self._filter.changed(Gtk.FilterChange.DIFFERENT)
+        )
         self.add_action(self._settings.create_action("sort-order"))
+        self.add_action(self._settings.create_action("show-unremovable"))
         preferences.follow_style(self._settings)
-        source_colors.follow(self._settings, self.get_display())
+        self._color_sources = source_colors.follow(self._settings, self.get_display())
         for name, handler in (("save-list", self._save_list), ("preferences", self._show_preferences),
                               ("about", self._show_about)):
             action = Gio.SimpleAction(name=name)
@@ -61,6 +68,7 @@ class CobwebWindow(Adw.ApplicationWindow):
         self._store = Gio.ListStore(item_type=AppItem)
         self._filter = Gtk.CustomFilter.new(
             lambda item: inventory.matches(item.app, self._search.get_text(), self._source)
+            and (self._settings.get_boolean("show-unremovable") or bool(remove.app_command(item.app)))
         )
         self._sorter = Gtk.CustomSorter.new(self._compare)
         self._filtered = Gtk.FilterListModel(model=self._store, filter=self._filter)
@@ -95,15 +103,7 @@ class CobwebWindow(Adw.ApplicationWindow):
     def _build_sidebar(self):
         self._sidebar_list = Gtk.ListBox(css_classes=["navigation-sidebar"])
         for key, title, icon in PAGES:
-            box = Gtk.Box(spacing=12, css_classes=["sidebar-row"])
-            if icon:
-                box.append(Gtk.Image(icon_name=icon))
-            else:
-                box.append(Gtk.Box(css_classes=["source-dot", key], valign=Gtk.Align.CENTER))
-            box.append(Gtk.Label(label=title, xalign=0, hexpand=True))
-            self._counts[key] = Gtk.Label(css_classes=["dim-label", "numeric"])
-            box.append(self._counts[key])
-            self._sidebar_list.append(Gtk.ListBoxRow(child=box, name=key))
+            self._add_sidebar_row(key, title, icon)
         self._sidebar_list.set_header_func(self._add_sources_heading)
         self._sidebar_list.connect("row-selected", self._on_page_selected)
 
@@ -129,8 +129,23 @@ class CobwebWindow(Adw.ApplicationWindow):
         ))
         return Adw.NavigationPage(title="Cobweb", child=view)
 
-    def _add_sources_heading(self, row, _):
-        if row.get_name() == inventory.SOURCES[0] and not row.get_header():
+    def _add_sidebar_row(self, key, title, icon=None):
+        box = Gtk.Box(spacing=12, css_classes=["sidebar-row"])
+        if icon:
+            box.append(Gtk.Image(icon_name=icon))
+        else:
+            box.append(Gtk.Box(css_classes=["source-dot", colors.css_class(key)], valign=Gtk.Align.CENTER))
+        box.append(Gtk.Label(label=title, xalign=0, hexpand=True))
+        self._counts[key] = Gtk.Label(css_classes=["dim-label", "numeric"])
+        box.append(self._counts[key])
+        # A source shows up only once the scan finds apps from it.
+        self._sidebar_list.append(Gtk.ListBoxRow(child=box, name=key, visible=key in VIEWS))
+
+    def _add_sources_heading(self, row, before):
+        """Heading above the first visible source, whichever it is."""
+        if row.get_name() in VIEWS or before.get_name() not in VIEWS:
+            row.set_header(None)
+        elif not row.get_header():
             row.set_header(Gtk.Label(
                 label="Sources", xalign=0, margin_top=12, margin_bottom=6, margin_start=10,
                 css_classes=["heading", "dim-label"],
@@ -178,9 +193,13 @@ class CobwebWindow(Adw.ApplicationWindow):
         for order in inventory.SORT_ORDERS:
             menu.append(SORT_LABELS[order], f"win.sort-order::{order}")
 
+        shown = Gio.Menu()
+        shown.append("Show Apps That Cannot Be Removed", "win.show-unremovable")
+        menu.append_section(None, shown)
+
         self._search_box = Adw.Clamp(child=self._search, maximum_size=400)
         self._sort_button = Gtk.MenuButton(
-            icon_name="view-sort-descending-symbolic", tooltip_text="Sort", menu_model=menu
+            icon_name="view-sort-descending-symbolic", tooltip_text="Sort and Filter", menu_model=menu
         )
         self._header = header = Adw.HeaderBar(title_widget=self._search_box)
         header.pack_end(self._sort_button)
@@ -256,7 +275,7 @@ class CobwebWindow(Adw.ApplicationWindow):
 
     def _show_preferences(self):
         names = {preferences.ignore_key(app.source, app.package): app.name for app in self._apps}
-        preferences.dialog(self._settings, names).present(self)
+        preferences.dialog(self._settings, names, self._extra_sources).present(self)
 
     def _show_about(self):
         about = Adw.AboutDialog(
@@ -327,9 +346,10 @@ class CobwebWindow(Adw.ApplicationWindow):
             return
         key = row.get_name()
         self._page = key
-        self._source = key if key in inventory.SOURCES else None
-        self._content_page.set_title(TITLES[key])
-        self._list_page.set_title(TITLES[key])
+        self._source = None if key in VIEWS else key
+        title = TITLES.get(key, key)
+        self._content_page.set_title(title)
+        self._list_page.set_title(title)
         self._navigation.pop_to_page(self._list_page)
         self._filter.changed(Gtk.FilterChange.DIFFERENT)
         self._show_list()
@@ -403,11 +423,22 @@ class CobwebWindow(Adw.ApplicationWindow):
         self._found = found
         self._show_suggestions()
         self._store.splice(0, self._store.get_n_items(), [AppItem(app) for app in apps])
+        self._extra_sources = sorted({app.source for app in apps} - set(inventory.SOURCES) - set(VIEWS))
+        for source in self._extra_sources:
+            if source not in self._counts:
+                self._add_sidebar_row(source, source)
+        self._color_sources(self._extra_sources)
         for key, label in self._counts.items():
             if key == "runtimes":
                 label.set_label(str(len(found.runtimes)))
             elif key != "suggestions":
-                label.set_label(str(sum(1 for app in apps if key in ("all", app.source))))
+                count = sum(1 for app in apps if key in ("all", app.source))
+                label.set_label(str(count))
+                if key not in VIEWS:
+                    label.get_ancestor(Gtk.ListBoxRow).set_visible(count > 0)
+        selected = self._sidebar_list.get_selected_row()
+        if selected and not selected.get_visible():  # its last app was just removed
+            self._sidebar_list.select_row(self._counts["all"].get_ancestor(Gtk.ListBoxRow))
         self._show_list()
 
     def _install_gpk(self):

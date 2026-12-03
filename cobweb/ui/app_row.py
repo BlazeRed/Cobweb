@@ -2,8 +2,7 @@
 
 from gi.repository import GLib, Gtk, Pango
 
-from cobweb.core import remove, usage
-from cobweb.core.inventory import SOURCES
+from cobweb.core import colors, remove, usage
 from cobweb.core.models import App
 from cobweb.ui import icons
 
@@ -12,7 +11,7 @@ SOURCE_NAMES = {"apt": "apt", "snap": "snap", "flatpak": "flatpak", "appimage": 
 
 def set_pill(label: Gtk.Label, source: str) -> None:
     label.set_label(SOURCE_NAMES.get(source, source))
-    label.set_css_classes(["source-pill", *([source] if source in SOURCES else [])])
+    label.set_css_classes(["source-pill", colors.css_class(source)])
 
 
 class ItemRow(Gtk.Box):

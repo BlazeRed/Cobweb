@@ -35,7 +35,7 @@ def parse_application_state(xml_text: str) -> dict[str, tuple[float, datetime]]:
 
 def _executable(app: App) -> str | None:
     """The program whose access time tells when an apt or local app last ran."""
-    if app.source not in ("apt", "local") or app.is_web_app:
+    if app.source not in ("apt", "local", "appimage") or app.is_web_app:
         return None
     try:
         words = shlex.split(app.exec)

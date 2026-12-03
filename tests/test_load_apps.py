@@ -30,6 +30,10 @@ class LoadAppsTest(unittest.TestCase):
     def test_missing_package(self):
         self.assertEqual(self.apps["No Package"].package, "")
 
+    def test_appimage_is_told_apart_from_local(self):
+        self.assertTrue(gpk._is_appimage('"/home/a/Apps/X.AppImage" %U'))
+        self.assertFalse(gpk._is_appimage("/opt/x/x %U"))
+
 
 if __name__ == "__main__":
     unittest.main()
