@@ -6,7 +6,7 @@ from gi.repository import Adw, GLib, Gtk
 
 from cobweb.core import describe, remove, repo, rules, usage
 from cobweb.core.models import App
-from cobweb.ui import icons
+from cobweb.ui import icons, layout
 from cobweb.ui.app_row import SOURCE_NAMES
 
 USAGE_SOURCES = {
@@ -28,7 +28,7 @@ class AppPage(Adw.NavigationPage):
         icon = Gtk.Image(pixel_size=96)
         icons.set_app_icon(icon, app.icon)
         name = Gtk.Label(label=app.name, wrap=True, justify=Gtk.Justification.CENTER, css_classes=["title-1"])
-        button = Gtk.Button(label="Remove", halign=Gtk.Align.CENTER, css_classes=["pill", "destructive-action"])
+        button = Gtk.Button(label="Remove", halign=Gtk.Align.CENTER, css_classes=["pill", "remove-button"])
         button.set_sensitive(bool(remove.app_command(app)))
         button.connect("clicked", lambda _: on_remove(app))
 
@@ -70,11 +70,10 @@ class AppPage(Adw.NavigationPage):
         keeping = Adw.PreferencesGroup(visible=bool(rules.removal_command(app.source, app.package)))
         keeping.add(keep)
 
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=24, margin_top=24, margin_bottom=24,
-                      margin_start=12, margin_end=12)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=24)
         for widget in (icon, name, button, why, self._about, keeping, package, use):
             box.append(widget)
-        view = Adw.ToolbarView(content=Gtk.ScrolledWindow(child=Adw.Clamp(child=box)))
+        view = Adw.ToolbarView(content=layout.scrolled(box))
         view.add_top_bar(Adw.HeaderBar(show_title=False))
         self.set_child(view)
 

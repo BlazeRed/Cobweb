@@ -26,10 +26,8 @@ HINTS = {
 }
 
 
-def _row(title: str, subtitle: str, size: int) -> Adw.ActionRow:
-    row = Adw.ActionRow(title=title, subtitle=subtitle, use_markup=False)
-    row.add_suffix(Gtk.Label(label=GLib.format_size(size), css_classes=["numeric"]))
-    return row
+def _boxed_list() -> Gtk.ListBox:
+    return Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, css_classes=["boxed-list"])
 
 
 def _summary(suggestions: list[rules.Suggestion]) -> Adw.PreferencesGroup:
@@ -78,7 +76,7 @@ def suggestions_page(suggestions: list[rules.Suggestion], apps: list[App], on_re
             continue
         group = Adw.PreferencesGroup(title=title, description=HINTS[kind])
         # Our own list: a PreferencesGroup does not report clicks on plain rows.
-        rows = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, css_classes=["boxed-list"])
+        rows = _boxed_list()
         rows.connect("row-activated", lambda _, row: row.open())
         for suggestion in found:
             rows.append(_suggestion_row(suggestion, apps, on_remove, on_details))
@@ -87,21 +85,31 @@ def suggestions_page(suggestions: list[rules.Suggestion], apps: list[App], on_re
     return groups_page(groups)
 
 
-def runtimes_page(runtimes: list[Runtime], names: dict[str, str]) -> Gtk.Widget:
-    """names maps package to app name; other users keep their package name."""
+def runtimes_page(runtimes: list[Runtime], names: dict[str, str], suggestions: list[rules.Suggestion],
+                  on_remove) -> Gtk.Widget:
+    """names maps package to app name; other users keep their package name.
+
+    Remove works only for runtimes that are also suggested, with the same command.
+    """
     if not runtimes:
         return Adw.StatusPage(icon_name=APP_ID, title="No Runtimes Found")
+    orphans = {(s.source, s.command[-1]): s for s in suggestions if s.kind == "orphan-runtime"}
     groups = []
     for source, title in (("flatpak", "Flatpak"), ("snap", "Snap")):
         found = sorted((r for r in runtimes if r.source == source), key=lambda r: (bool(r.users), r.name))
         if not found:
             continue
         group = Adw.PreferencesGroup(title=title)
+        rows = _boxed_list()
         for runtime in found:
             users = ", ".join(sorted((names.get(user, user) for user in runtime.users), key=str.casefold))
-            row = _row(runtime.name, f"Used by: {users}" if users else "Not used by any app", runtime.size_bytes)
-            if not users:
-                row.add_prefix(Gtk.Label(label="unused", valign=Gtk.Align.CENTER, css_classes=["source-pill", "snap"]))
-            group.add(row)
+            orphan = orphans.get((runtime.source, runtime.name))
+            item = ItemRow(
+                "application-x-addon", runtime.name, f"Used by: {users}" if users else "Not used by any app",
+                runtime.source, GLib.format_size(runtime.size_bytes),
+                on_remove=(lambda orphan=orphan: on_remove(orphan)) if orphan else None,
+            )
+            rows.append(Gtk.ListBoxRow(child=item, activatable=False))
+        group.add(rows)
         groups.append(group)
     return groups_page(groups)

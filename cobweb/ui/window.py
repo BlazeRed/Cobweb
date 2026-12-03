@@ -326,6 +326,10 @@ class CobwebWindow(Adw.ApplicationWindow):
         self._replace_page("suggestions", pages.suggestions_page(
             self._suggestions, self._apps, self._remove_suggestion, self._show_details
         ))
+        names = {app.package: app.name for app in self._apps}
+        self._replace_page("runtimes", pages.runtimes_page(
+            self._found.runtimes, names, self._suggestions, self._remove_suggestion
+        ))
         self._counts["suggestions"].set_label(str(len(self._suggestions)))
         self._show_list()
 
@@ -333,8 +337,6 @@ class CobwebWindow(Adw.ApplicationWindow):
         self._state = "ready"
         self._apps = apps
         self._found = found
-        names = {app.package: app.name for app in apps}
-        self._replace_page("runtimes", pages.runtimes_page(found.runtimes, names))
         self._show_suggestions()
         self._store.splice(0, self._store.get_n_items(), [AppItem(app) for app in apps])
         for key, label in self._counts.items():

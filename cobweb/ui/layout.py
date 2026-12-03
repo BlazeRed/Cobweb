@@ -1,4 +1,4 @@
-"""Page layout shared by the list, Suggestions and Runtimes."""
+"""Page layout shared by the list, Suggestions, Runtimes and app details."""
 
 from gi.repository import Adw, Gtk
 
