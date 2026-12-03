@@ -39,7 +39,7 @@ def _summary(suggestions: list[rules.Suggestion]) -> Adw.PreferencesGroup:
     return group
 
 
-def suggestions_page(suggestions: list[rules.Suggestion]) -> Gtk.Widget:
+def suggestions_page(suggestions: list[rules.Suggestion], on_remove) -> Gtk.Widget:
     if not suggestions:
         return Adw.StatusPage(icon_name=APP_ID, title="Nothing to Suggest")
     page = Adw.PreferencesPage()
@@ -51,8 +51,9 @@ def suggestions_page(suggestions: list[rules.Suggestion]) -> Gtk.Widget:
         group = Adw.PreferencesGroup(title=title, description=CHECK_NOTE if found[0].uncertain else "")
         for suggestion in found:
             row = _row(suggestion.target, suggestion.reason, suggestion.bytes_freed)
-            # Does nothing until removal exists (M10).
-            row.add_suffix(Gtk.Button(label="Remove", valign=Gtk.Align.CENTER))
+            button = Gtk.Button(label="Remove", valign=Gtk.Align.CENTER, sensitive=bool(suggestion.command))
+            button.connect("clicked", lambda _, s=suggestion: on_remove(s))
+            row.add_suffix(button)
             group.add(row)
         page.add(group)
     return page

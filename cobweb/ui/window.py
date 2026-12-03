@@ -4,8 +4,8 @@ import threading
 
 from gi.repository import Adw, Gio, GLib, GObject, Gtk
 
-from cobweb.core import facts, gpk, inventory, rules
-from cobweb.ui import pages
+from cobweb.core import facts, gpk, inventory, remove, rules
+from cobweb.ui import pages, remove_dialog
 from cobweb.ui.app_page import AppPage
 from cobweb.ui.app_row import SOURCE_NAMES, AppRow
 
@@ -29,6 +29,8 @@ class CobwebWindow(Adw.ApplicationWindow):
         self._order = "name"
         self._counts = {}
         self._suggestions = []
+        self._apps = []
+        self._removing = False
 
         self._store = Gio.ListStore(item_type=AppItem)
         self._filter = Gtk.CustomFilter.new(
@@ -39,7 +41,8 @@ class CobwebWindow(Adw.ApplicationWindow):
         self._sorted = Gtk.SortListModel(model=self._filtered, sorter=self._sorter)
 
         split = Adw.NavigationSplitView(sidebar=self._build_sidebar(), content=self._build_content())
-        self.set_content(split)
+        self.toasts = Adw.ToastOverlay(child=split)
+        self.set_content(self.toasts)
         self._sidebar_list.select_row(self._sidebar_list.get_row_at_index(1))
         self._load()
 
@@ -59,7 +62,7 @@ class CobwebWindow(Adw.ApplicationWindow):
 
     def _build_content(self):
         factory = Gtk.SignalListItemFactory()
-        factory.connect("setup", lambda _, list_item: list_item.set_child(AppRow()))
+        factory.connect("setup", lambda _, list_item: list_item.set_child(AppRow(self._remove_app)))
         factory.connect("bind", lambda _, list_item: list_item.get_child().bind(list_item.get_item().app))
         app_list = Gtk.ListView(
             model=Gtk.NoSelection(model=self._sorted), factory=factory, show_separators=True,
@@ -108,7 +111,27 @@ class CobwebWindow(Adw.ApplicationWindow):
 
     def _on_app_activated(self, _, position):
         app = self._sorted.get_item(position).app
-        self._navigation.push(AppPage(app, rules.reasons_for(app, self._suggestions)))
+        self._navigation.push(AppPage(app, rules.reasons_for(app, self._suggestions), self._remove_app))
+
+    def _remove_app(self, app):
+        command = remove.app_command(app)
+        self._remove(app.name, app.size_bytes, lambda: remove.plan(remove.with_launcher(command, app.desktop_id)))
+
+    def _remove_suggestion(self, suggestion):
+        apps = self._apps if suggestion.kind == "orphan-runtime" else None
+        self._remove(suggestion.target, suggestion.bytes_freed, lambda: remove.plan(suggestion.command, apps))
+
+    def _remove(self, title, size, make_plan):
+        if self._removing:  # one removal, one dialog at a time
+            return
+        self._removing = True
+        remove_dialog.start(self, title, size, make_plan, self._on_removal_finished)
+
+    def _on_removal_finished(self, changed):
+        self._removing = False
+        if changed:
+            self._navigation.pop_to_page(self._list_page)
+            self._load(fresh=True)
 
     def _compare(self, first, second, *_):
         a, b = (inventory.sort_key(item.app, self._order) for item in (first, second))
@@ -147,14 +170,14 @@ class CobwebWindow(Adw.ApplicationWindow):
             name = "list" if self._sorted.get_n_items() else "empty"
         self._stack.set_visible_child_name(name)
 
-    def _load(self):
+    def _load(self, fresh=False):
         self._state = "loading"
         self._show_list()
-        threading.Thread(target=self._load_worker, daemon=True).start()
+        threading.Thread(target=self._load_worker, args=(fresh,), daemon=True).start()
 
-    def _load_worker(self):
+    def _load_worker(self, fresh):
         try:
-            apps = inventory.load()
+            apps = inventory.load(fresh)
             found = facts.collect(apps)
             suggestions = rules.suggest(apps, found)
         except Exception as error:  # anything else would leave the spinner forever
@@ -165,9 +188,10 @@ class CobwebWindow(Adw.ApplicationWindow):
     def _on_loaded(self, apps, runtimes, suggestions):
         self._state = "ready"
         self._suggestions = suggestions
+        self._apps = apps
         names = {app.package: app.name for app in apps}
         for name, page in (
-            ("suggestions", pages.suggestions_page(suggestions)),
+            ("suggestions", pages.suggestions_page(suggestions, self._remove_suggestion)),
             ("runtimes", pages.runtimes_page(runtimes, names)),
         ):
             if old := self._stack.get_child_by_name(name):

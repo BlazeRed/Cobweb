@@ -7,17 +7,20 @@ SOURCES = ("apt", "snap", "flatpak", "appimage", "local")
 SORT_ORDERS = ("name", "size", "last-used")
 
 
-def _gpk_output(path: str, command: str) -> str:
-    result = host.run([path, command, "--json"], timeout=300)
+def _gpk_output(path: str, command: str, *options: str) -> str:
+    result = host.run([path, command, "--json", *options], timeout=300)
     if result.returncode != 0:
         raise gpk.GpkError(f"gpk {command} failed: {result.stderr.strip() or f'exit code {result.returncode}'}")
     return result.stdout
 
 
-def load() -> list[App]:
-    """Slow (runs host commands): never call it on the UI thread."""
+def load(fresh: bool = False) -> list[App]:
+    """Slow (runs host commands): never call it on the UI thread.
+
+    fresh skips gpk's app cache, needed right after a removal.
+    """
     path = gpk.detect().path
-    apps = gpk.load_apps(_gpk_output(path, "apps"))
+    apps = gpk.load_apps(_gpk_output(path, "apps", *(["--no-cache"] if fresh else [])))
     sizes.apply_sizes(apps)
     usage.apply_usage(apps)
     usage.apply_install_dates(apps)

@@ -2,7 +2,7 @@
 
 from gi.repository import GLib, Gtk, Pango
 
-from cobweb.core import usage
+from cobweb.core import remove, usage
 from cobweb.core.inventory import SOURCES
 from cobweb.core.models import App
 from cobweb.ui import icons
@@ -12,7 +12,7 @@ SOURCE_NAMES = {"apt": "apt", "snap": "snap", "flatpak": "flatpak", "appimage": 
 
 class AppRow(Gtk.Box):
     # Not an Adw.ActionRow: libadwaita allows those only inside a Gtk.ListBox.
-    def __init__(self):
+    def __init__(self, on_remove):
         super().__init__(spacing=12, css_classes=["app-row"])
         self._icon = Gtk.Image(pixel_size=32)
         self._name = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END)
@@ -23,12 +23,15 @@ class AppRow(Gtk.Box):
         self._pill = Gtk.Label(valign=Gtk.Align.CENTER, width_chars=8, css_classes=["source-pill"])
         self._size = Gtk.Label(xalign=1, width_chars=9, css_classes=["numeric"])
         self._last_used = Gtk.Label(xalign=1, width_chars=22, css_classes=["dim-label", "numeric"])
-        # Does nothing until removal exists (M10).
-        remove = Gtk.Button(label="Remove", valign=Gtk.Align.CENTER)
-        for widget in (self._icon, titles, self._pill, self._size, self._last_used, remove):
+        self._app = None
+        self._remove = Gtk.Button(label="Remove", valign=Gtk.Align.CENTER)
+        self._remove.connect("clicked", lambda _: on_remove(self._app))
+        for widget in (self._icon, titles, self._pill, self._size, self._last_used, self._remove):
             self.append(widget)
 
     def bind(self, app: App) -> None:
+        self._app = app
+        self._remove.set_sensitive(bool(remove.app_command(app)))
         self._name.set_label(app.name)
         self._version.set_label(app.version)
         self._version.set_visible(bool(app.version))
