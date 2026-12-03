@@ -153,6 +153,12 @@ def suggest(apps: list[App], facts: Facts, now: datetime | None = None, days: in
     return runtimes + old_revisions(facts) + unused(groups, facts.installed_before, now, days) + duplicates(groups, apps)
 
 
+def reasons_for(app: App, suggestions: list[Suggestion]) -> list[str]:
+    """Why removing this app is suggested; empty if it is not."""
+    command = removal_command(app.source, app.package)
+    return [s.reason for s in suggestions if command and s.command == command]
+
+
 def total_bytes(suggestions: list[Suggestion]) -> int:
     """Space freed by the certain suggestions, counting each removal once."""
     return sum({s.command: s.bytes_freed for s in suggestions if not s.uncertain}.values())

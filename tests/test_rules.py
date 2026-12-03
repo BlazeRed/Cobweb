@@ -60,6 +60,13 @@ class UsageRuleTest(unittest.TestCase):
         self.assertEqual(rules.total_bytes(found), 0)
 
 
+    def test_reasons_for_one_app(self):
+        old, pwa = app("old", last_used=OLD), app("pwa", "local", "")
+        found = suggest([old, pwa])
+        self.assertEqual(len(rules.reasons_for(old, found)), 1)
+        self.assertEqual(rules.reasons_for(pwa, found), [])
+
+
 class SpaceRuleTest(unittest.TestCase):
     def test_old_revision(self):
         text = "Name Version Rev Tracking Publisher Notes\nfoo 2 11 latest x -\nfoo 1 10 latest x disabled,classic\n"

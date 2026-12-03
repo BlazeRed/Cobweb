@@ -23,13 +23,17 @@ def _row(title: str, value: str) -> Adw.ActionRow:
 
 
 class AppPage(Adw.NavigationPage):
-    def __init__(self, app: App):
+    def __init__(self, app: App, reasons: list[str]):
         super().__init__(title=app.name)
         icon = Gtk.Image(pixel_size=96)
         icons.set_app_icon(icon, app.icon)
         name = Gtk.Label(label=app.name, wrap=True, justify=Gtk.Justification.CENTER, css_classes=["title-1"])
         # Does nothing until removal exists (M10).
         remove = Gtk.Button(label="Remove", halign=Gtk.Align.CENTER, css_classes=["pill", "destructive-action"])
+
+        why = Adw.PreferencesGroup(title="Why It Is Suggested", visible=bool(reasons))
+        for reason in reasons:
+            why.add(Adw.ActionRow(title=reason, use_markup=False))
 
         package = Adw.PreferencesGroup()
         package.add(_row("Source", SOURCE_NAMES.get(app.source, app.source)))
@@ -55,7 +59,7 @@ class AppPage(Adw.NavigationPage):
 
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=24, margin_top=24, margin_bottom=24,
                       margin_start=12, margin_end=12)
-        for widget in (icon, name, remove, package, use):
+        for widget in (icon, name, remove, why, package, use):
             box.append(widget)
         view = Adw.ToolbarView(content=Gtk.ScrolledWindow(child=Adw.Clamp(child=box)))
         view.add_top_bar(Adw.HeaderBar(show_title=False))

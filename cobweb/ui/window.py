@@ -4,7 +4,8 @@ import threading
 
 from gi.repository import Adw, Gio, GLib, GObject, Gtk
 
-from cobweb.core import gpk, inventory
+from cobweb.core import facts, gpk, inventory, rules
+from cobweb.ui import pages
 from cobweb.ui.app_page import AppPage
 from cobweb.ui.app_row import SOURCE_NAMES, AppRow
 
@@ -27,6 +28,7 @@ class CobwebWindow(Adw.ApplicationWindow):
         self._source = None
         self._order = "name"
         self._counts = {}
+        self._suggestions = []
 
         self._store = Gio.ListStore(item_type=AppItem)
         self._filter = Gtk.CustomFilter.new(
@@ -46,9 +48,8 @@ class CobwebWindow(Adw.ApplicationWindow):
         for key, title in PAGES:
             box = Gtk.Box(spacing=6)
             box.append(Gtk.Label(label=title, xalign=0, hexpand=True))
-            if key == "all" or key in inventory.SOURCES:
-                self._counts[key] = Gtk.Label(css_classes=["dim-label", "numeric"])
-                box.append(self._counts[key])
+            self._counts[key] = Gtk.Label(css_classes=["dim-label", "numeric"])
+            box.append(self._counts[key])
             self._sidebar_list.append(Gtk.ListBoxRow(child=box, name=key))
         self._sidebar_list.connect("row-selected", self._on_page_selected)
 
@@ -76,7 +77,6 @@ class CobwebWindow(Adw.ApplicationWindow):
         self._stack.add_named(self._error, "error")
         self._stack.add_named(Gtk.ScrolledWindow(child=app_list), "list")
         self._stack.add_named(Adw.StatusPage(icon_name="edit-find-symbolic", title="No Apps Found"), "empty")
-        self._stack.add_named(Adw.StatusPage(title="Not Available Yet"), "later")
         self._sorted.connect("items-changed", lambda *_: self._show_list())
 
         self._search = Gtk.SearchEntry(placeholder_text="Search apps", hexpand=True)
@@ -90,10 +90,12 @@ class CobwebWindow(Adw.ApplicationWindow):
         for order in inventory.SORT_ORDERS:
             menu.append(SORT_LABELS[order], f"win.sort::{order}")
 
-        header = Adw.HeaderBar(title_widget=Adw.Clamp(child=self._search, maximum_size=400))
-        header.pack_end(
-            Gtk.MenuButton(icon_name="view-sort-descending-symbolic", tooltip_text="Sort", menu_model=menu)
+        self._search_box = Adw.Clamp(child=self._search, maximum_size=400)
+        self._sort_button = Gtk.MenuButton(
+            icon_name="view-sort-descending-symbolic", tooltip_text="Sort", menu_model=menu
         )
+        self._header = header = Adw.HeaderBar(title_widget=self._search_box)
+        header.pack_end(self._sort_button)
         view = Adw.ToolbarView(content=self._stack)
         view.add_top_bar(header)
         self._list_page = Adw.NavigationPage(title="All apps", child=view)
@@ -105,7 +107,8 @@ class CobwebWindow(Adw.ApplicationWindow):
         return self._content_page
 
     def _on_app_activated(self, _, position):
-        self._navigation.push(AppPage(self._sorted.get_item(position).app))
+        app = self._sorted.get_item(position).app
+        self._navigation.push(AppPage(app, rules.reasons_for(app, self._suggestions)))
 
     def _compare(self, first, second, *_):
         a, b = (inventory.sort_key(item.app, self._order) for item in (first, second))
@@ -132,10 +135,14 @@ class CobwebWindow(Adw.ApplicationWindow):
         """Pick what the content area shows."""
         if not hasattr(self, "_page"):
             return
-        if self._page in ("suggestions", "runtimes"):  # M9
-            name = "later"
-        elif self._state != "ready":
+        is_list = self._page not in ("suggestions", "runtimes")
+        # Search and sort only apply to the app list.
+        self._header.set_title_widget(self._search_box if is_list else None)
+        self._sort_button.set_visible(is_list)
+        if self._state != "ready":
             name = self._state
+        elif not is_list:
+            name = self._page
         else:
             name = "list" if self._sorted.get_n_items() else "empty"
         self._stack.set_visible_child_name(name)
@@ -148,16 +155,28 @@ class CobwebWindow(Adw.ApplicationWindow):
     def _load_worker(self):
         try:
             apps = inventory.load()
+            found = facts.collect(apps)
+            suggestions = rules.suggest(apps, found)
         except Exception as error:  # anything else would leave the spinner forever
             GLib.idle_add(self._on_load_failed, error)
         else:
-            GLib.idle_add(self._on_loaded, apps)
+            GLib.idle_add(self._on_loaded, apps, found.runtimes, suggestions)
 
-    def _on_loaded(self, apps):
+    def _on_loaded(self, apps, runtimes, suggestions):
         self._state = "ready"
+        self._suggestions = suggestions
+        names = {app.package: app.name for app in apps}
+        for name, page in (
+            ("suggestions", pages.suggestions_page(suggestions)),
+            ("runtimes", pages.runtimes_page(runtimes, names)),
+        ):
+            if old := self._stack.get_child_by_name(name):
+                self._stack.remove(old)
+            self._stack.add_named(page, name)
         self._store.splice(0, self._store.get_n_items(), [AppItem(app) for app in apps])
+        counts = {"suggestions": len(suggestions), "runtimes": len(runtimes)}
         for key, label in self._counts.items():
-            label.set_label(str(sum(1 for app in apps if key in ("all", app.source))))
+            label.set_label(str(counts.get(key, sum(1 for app in apps if key in ("all", app.source)))))
         self._show_list()
 
     def _on_load_failed(self, error):
