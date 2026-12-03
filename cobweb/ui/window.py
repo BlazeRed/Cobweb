@@ -6,7 +6,7 @@ from pathlib import Path
 from gi.repository import Adw, Gio, GLib, GObject, Gtk
 
 import cobweb
-from cobweb.core import facts, gpk, install, inventory, remove, rules
+from cobweb.core import facts, gpk, install, inventory, remove, rules, update
 from cobweb.ui import layout, pages, pointer, preferences, remove_dialog, source_colors
 from cobweb.ui.app_page import AppPage
 from cobweb.ui.app_row import app_row
@@ -48,6 +48,7 @@ class CobwebWindow(Adw.ApplicationWindow):
         for key in ("unused-days", "never-suggest"):
             self._settings.connect(f"changed::{key}", lambda _, key: self._on_rules_changed(key))
         self._settings.connect("changed::sort-order", lambda *_: self._on_sort_changed())
+        self._settings.connect("changed::check-updates", lambda *_: self._check_updates())
         self.add_action(self._settings.create_action("sort-order"))
         preferences.follow_style(self._settings)
         source_colors.follow(self._settings, self.get_display())
@@ -70,6 +71,26 @@ class CobwebWindow(Adw.ApplicationWindow):
         pointer.show_hand(self)
         self._sidebar_list.select_row(self._sidebar_list.get_row_at_index(0))
         self._load()
+        self._check_updates()
+
+    def _check_updates(self):
+        self._update_banner.set_revealed(False)
+        if self._settings.get_boolean("check-updates"):
+            # Daemon: closing the window must not wait for the network.
+            threading.Thread(target=self._update_worker, daemon=True).start()
+
+    def _update_worker(self):
+        if version := update.check(cobweb.VERSION):
+            GLib.idle_add(self._show_update, version)
+
+    def _show_update(self, version):
+        if self._settings.get_boolean("check-updates"):  # may be off by now
+            self._update_banner.set_title(f"Cobweb {version} is available")
+            self._update_banner.set_revealed(True)
+
+    def _open_release(self):
+        # A fixed address: nothing from the network answer is opened.
+        Gtk.UriLauncher(uri=f"{REPO_URL}/releases/latest").launch(self, None, None)
 
     def _build_sidebar(self):
         self._sidebar_list = Gtk.ListBox(css_classes=["navigation-sidebar"])
@@ -168,6 +189,9 @@ class CobwebWindow(Adw.ApplicationWindow):
         header.pack_start(self._scan_button)
         view = Adw.ToolbarView(content=self._stack)
         view.add_top_bar(header)
+        self._update_banner = Adw.Banner(button_label="Download")
+        self._update_banner.connect("button-clicked", lambda _: self._open_release())
+        view.add_top_bar(self._update_banner)
         self._list_page = Adw.NavigationPage(title="All Apps", child=view)
         # Details pages are pushed on top; the list keeps its search and scroll position.
         self._navigation = Adw.NavigationView()
@@ -246,6 +270,46 @@ class CobwebWindow(Adw.ApplicationWindow):
             Gtk.License.CUSTOM, "Licensed under the GNU General Public License version 3.",
         )
         about.present(self)
+        self._add_update_button(about)  # its widgets exist only once presented
+
+    def _add_update_button(self, about):
+        # AboutDialog has no API for this: put the button under the version.
+        # If a future libadwaita changes its layout, the button is just not shown.
+        def find(widget):
+            if widget.has_css_class("app-version"):
+                return widget
+            child = widget.get_first_child()
+            while child:
+                if found := find(child):
+                    return found
+                child = child.get_next_sibling()
+
+        version = find(about)
+        if not version or not isinstance(version.get_parent(), Gtk.Box):
+            return
+        button = Gtk.Button(label="Check for Updates", halign=Gtk.Align.CENTER, margin_top=12, css_classes=["pill"])
+        newer = []
+
+        def checked(found):
+            newer[:] = [found] if found else []
+            if found:
+                button.set_label(f"Download {found}")
+            else:
+                button.set_label("You Have the Latest Version" if found == "" else "Could Not Check, Try Again")
+            button.set_sensitive(found != "")
+
+        def clicked(_):
+            if newer:
+                self._open_release()
+                return
+            button.set_label("Checking…")
+            button.set_sensitive(False)
+            threading.Thread(
+                target=lambda: GLib.idle_add(checked, update.check(cobweb.VERSION)), daemon=True
+            ).start()
+
+        button.connect("clicked", clicked)
+        version.get_parent().insert_child_after(button, version)
 
     def _on_rules_changed(self, key):
         if self._state == "ready":

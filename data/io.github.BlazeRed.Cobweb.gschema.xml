@@ -52,5 +52,9 @@
       <default>'dark'</default>
       <summary>Light or dark style</summary>
     </key>
+    <key name="check-updates" type="b">
+      <default>true</default>
+      <summary>Ask GitHub at startup whether a newer Cobweb exists</summary>
+    </key>
   </schema>
 </schemalist>

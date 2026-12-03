@@ -80,9 +80,15 @@ def dialog(settings: Gio.Settings, names: dict[str, str]) -> Adw.PreferencesDial
     appearance = Adw.PreferencesGroup(title="Appearance")
     appearance.add(_style_row(settings))
 
+    check = Adw.SwitchRow(title="Check for new versions", subtitle="Asks GitHub when Cobweb starts")
+    settings.bind("check-updates", check, "active", Gio.SettingsBindFlags.DEFAULT)
+    updates = Adw.PreferencesGroup(title="Updates")
+    updates.add(check)
+
     page = Adw.PreferencesPage()
     for group in (
-        suggestions, _ignored_group(settings, names), removing, appearance, source_colors.preferences_group(settings)
+        suggestions, _ignored_group(settings, names), removing, appearance, source_colors.preferences_group(settings),
+        updates,
     ):
         page.add(group)
     result = Adw.PreferencesDialog()

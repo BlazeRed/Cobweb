@@ -25,7 +25,7 @@ Cobweb needs Ubuntu 24.04 or newer on a 64-bit Intel or AMD PC (x86_64).
 
 Start Cobweb from the app grid or with `flatpak run io.github.BlazeRed.Cobweb`. If you just installed Flatpak, log out and in again to see the icon.
 
-There are no automatic updates yet: to update, install the file from a newer release. To uninstall, run `flatpak uninstall io.github.BlazeRed.Cobweb`.
+There are no automatic updates. When it starts, Cobweb checks GitHub and tells you if a newer version exists (you can turn this off in Preferences). To update, download the new file and install it as above. To uninstall, run `flatpak uninstall io.github.BlazeRed.Cobweb`.
 
 ## Access to your system
 
@@ -33,7 +33,7 @@ There are no automatic updates yet: to update, install the file from a newer rel
 
 - Cobweb removes something only after you confirm, and shows you the command first.
 - apt removals ask for your password.
-- Cobweb uses the network only to download gpk, when you ask for it.
+- Cobweb itself uses the network only to check GitHub for a new version, and to download gpk when you ask for it.
 
 ## gpk
 
