@@ -19,6 +19,12 @@ class GpkNotFound(GpkError):
     """gpk is not installed anywhere Cobweb looks."""
 
 
+class GpkUnsupported(GpkError):
+    """gpk speaks a JSON schema Cobweb does not know."""
+
+    path = ""  # filled in by detect()
+
+
 @dataclass(frozen=True)
 class Gpk:
     path: str
@@ -44,7 +50,7 @@ def parse_envelope(text: str) -> tuple[str, int, object]:
     except (json.JSONDecodeError, KeyError, TypeError) as error:
         raise GpkError(f"gpk returned unexpected output: {error}") from error
     if schema not in SUPPORTED_SCHEMAS:
-        raise GpkError(f"gpk JSON schema {schema} is not supported (supported: {sorted(SUPPORTED_SCHEMAS)})")
+        raise GpkUnsupported(f"gpk JSON schema {schema} is not supported (supported: {sorted(SUPPORTED_SCHEMAS)})")
     return version, schema, data
 
 
@@ -67,7 +73,11 @@ def detect() -> Gpk:
     result = host.run([path, "managers", "--json"], timeout=30)
     if result.returncode != 0:
         raise GpkError(f"{path} failed: {result.stderr.strip() or f'exit code {result.returncode}'}")
-    version, schema, _ = parse_envelope(result.stdout)
+    try:
+        version, schema, _ = parse_envelope(result.stdout)
+    except GpkUnsupported as error:
+        error.path = path
+        raise
     return Gpk(path=path, version=version, schema=schema)
 
 

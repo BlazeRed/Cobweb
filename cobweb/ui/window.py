@@ -4,7 +4,7 @@ import threading
 
 from gi.repository import Adw, Gio, GLib, GObject, Gtk
 
-from cobweb.core import facts, gpk, inventory, remove, rules
+from cobweb.core import facts, gpk, install, inventory, remove, rules
 from cobweb.ui import pages, remove_dialog
 from cobweb.ui.app_page import AppPage
 from cobweb.ui.app_row import SOURCE_NAMES, AppRow
@@ -71,9 +71,14 @@ class CobwebWindow(Adw.ApplicationWindow):
         app_list.connect("activate", self._on_app_activated)
 
         self._error = Adw.StatusPage(icon_name="dialog-error-symbolic")
-        retry = Gtk.Button(label="Retry", halign=Gtk.Align.CENTER, css_classes=["pill", "suggested-action"])
+        self._install_button = Gtk.Button(css_classes=["pill", "suggested-action"])
+        self._install_button.connect("clicked", lambda _: self._install_gpk())
+        retry = Gtk.Button(label="Retry", css_classes=["pill"])
         retry.connect("clicked", lambda _: self._load())
-        self._error.set_child(retry)
+        buttons = Gtk.Box(spacing=12, halign=Gtk.Align.CENTER)
+        buttons.append(self._install_button)
+        buttons.append(retry)
+        self._error.set_child(buttons)
 
         self._stack = Gtk.Stack()
         self._stack.add_named(Adw.Spinner(), "loading")
@@ -203,12 +208,41 @@ class CobwebWindow(Adw.ApplicationWindow):
             label.set_label(str(counts.get(key, sum(1 for app in apps if key in ("all", app.source)))))
         self._show_list()
 
+    def _install_gpk(self):
+        self._state = "loading"
+        self._show_list()
+        threading.Thread(target=self._install_worker, daemon=True).start()
+
+    def _install_worker(self):
+        try:
+            install.install()
+        except Exception as error:  # anything else would leave the spinner forever
+            GLib.idle_add(self._on_load_failed, error)
+        else:
+            GLib.idle_add(self._load)
+
     def _on_load_failed(self, error):
         self._state = "error"
+        # Cobweb installs or updates only its own copy, never the user's gpk.
+        action = None
         if isinstance(error, gpk.GpkNotFound):
+            action = "Install gpk"
             self._error.set_title("gpk Not Found")
-            self._error.set_description(f"Cobweb needs gpk to list your apps.\nInstall it from {GPK_URL}, then retry.")
-        else:
-            self._error.set_title("Could Not Load Apps")
+            self._error.set_description(
+                "Cobweb needs gpk (GPL-3.0) to list your apps. It can download it from\n"
+                f"{GPK_URL} into its own data folder."
+            )
+        elif isinstance(error, gpk.GpkUnsupported) and error.path == str(gpk.private_copy_path()):
+            action = "Update gpk"
+            self._error.set_title("gpk Needs an Update")
             self._error.set_description(GLib.markup_escape_text(str(error)))
+        else:
+            if isinstance(error, install.InstallError):
+                action = "Try Download Again"
+                self._error.set_title("Could Not Install gpk")
+            else:
+                self._error.set_title("Could Not Load Apps")
+            self._error.set_description(GLib.markup_escape_text(str(error)))
+        self._install_button.set_label(action or "")
+        self._install_button.set_visible(bool(action))
         self._show_list()
