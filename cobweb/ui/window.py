@@ -168,7 +168,9 @@ class CobwebWindow(Adw.ApplicationWindow):
         return self._content_page
 
     def _on_app_activated(self, _, position):
-        app = self._sorted.get_item(position).app
+        self._show_details(self._sorted.get_item(position).app)
+
+    def _show_details(self, app):
         self._navigation.push(AppPage(app, rules.reasons_for(app, self._suggestions), self._remove_app))
 
     def _remove_app(self, app):
@@ -300,7 +302,9 @@ class CobwebWindow(Adw.ApplicationWindow):
     def _show_suggestions(self):
         """Also runs when the threshold changes: the rules are pure and fast."""
         self._suggestions = rules.suggest(self._apps, self._found, days=self._settings.get_int("unused-days"))
-        self._replace_page("suggestions", pages.suggestions_page(self._suggestions, self._remove_suggestion))
+        self._replace_page("suggestions", pages.suggestions_page(
+            self._suggestions, self._apps, self._remove_suggestion, self._show_details
+        ))
         self._counts["suggestions"].set_label(str(len(self._suggestions)))
         self._show_list()
 

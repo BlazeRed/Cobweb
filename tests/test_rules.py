@@ -15,6 +15,13 @@ def app(name, source="apt", package=None, size=100, last_used=None, usage_source
     )
 
 
+class SourceTest(unittest.TestCase):
+    def test_source_comes_from_command(self):
+        for source, expected in (("apt", "apt"), ("snap", "snap"), ("flatpak", "flatpak"), ("local", "")):
+            found = rules.Suggestion("unused", "x", "", 0, rules.removal_command(source, "x"))
+            self.assertEqual(found.source, expected, source)
+
+
 def suggest(apps, **kwargs):
     return rules.suggest(apps, facts.Facts(**kwargs), now=NOW)
 

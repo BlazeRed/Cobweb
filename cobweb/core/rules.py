@@ -27,6 +27,12 @@ class Suggestion:
     command: tuple[str, ...]  # exact removal command
 
     @property
+    def source(self) -> str:
+        """Read from the command; empty when there is none."""
+        return next((s for s, tool in (("apt", "apt-get"), ("snap", "snap"), ("flatpak", "flatpak"))
+                     if tool in self.command), "")
+
+    @property
     def uncertain(self) -> bool:
         """Shown in the separate "Check these" group and not counted as reclaimable."""
         return self.kind == "no-recent-use"

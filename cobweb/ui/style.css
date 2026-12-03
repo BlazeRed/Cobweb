@@ -23,3 +23,6 @@
 .source-dot.local { background: @light_3; }
 .sidebar-row { padding: 6px 4px; }
 .summary { padding: 20px; }
+.item-row { padding: 8px 12px; }
+.remove-button { background: alpha(@red_1, 0.16); color: @red_1; }
+.remove-button:hover { background: alpha(@red_1, 0.26); }

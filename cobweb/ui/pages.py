@@ -4,6 +4,8 @@ from gi.repository import Adw, GLib, Gtk
 
 from cobweb.core import rules
 from cobweb.core.facts import Runtime
+from cobweb.core.models import App
+from cobweb.ui.app_row import ItemRow
 
 APP_ID = "io.github.BlazeRed.Cobweb"
 # Group titles in display order; "no-recent-use" is the separate, uncertain group.
@@ -14,7 +16,13 @@ KINDS = {
     "duplicate": "Duplicates",
     "no-recent-use": "Check These",
 }
-CHECK_NOTE = "No recent use is recorded, but you may still use them. Not counted in the total."
+HINTS = {
+    "orphan-runtime": "No installed app needs them.",
+    "old-revision": "Snap keeps them to go back after an update.",
+    "unused": "Largest and oldest first.",
+    "duplicate": "The same app is installed from two sources.",
+    "no-recent-use": "No recent use is recorded, but you may still use them. Not counted in the total.",
+}
 
 
 def _row(title: str, subtitle: str, size: int) -> Adw.ActionRow:
@@ -44,7 +52,22 @@ def _summary(suggestions: list[rules.Suggestion]) -> Adw.PreferencesGroup:
     return group
 
 
-def suggestions_page(suggestions: list[rules.Suggestion], on_remove) -> Gtk.Widget:
+def _suggestion_row(suggestion: rules.Suggestion, apps: list[App], on_remove, on_details) -> Adw.PreferencesRow:
+    command = suggestion.command
+    # An old snap revision borrows the app's icon but has no details of its own.
+    matches = [a for a in apps if command and rules.removal_command(a.source, a.package) == command[:4]]
+    app = next((a for a in matches if a.name == suggestion.target), matches[0] if matches else None)
+    is_app = app is not None and rules.removal_command(app.source, app.package) == command
+    item = ItemRow(
+        app.icon if app else "application-x-addon", suggestion.target, suggestion.reason, suggestion.source,
+        GLib.format_size(suggestion.bytes_freed),
+        on_remove=(lambda: on_remove(suggestion)) if command else None,
+        on_details=(lambda: on_details(app)) if is_app else None,
+    )
+    return Adw.PreferencesRow(child=item, activatable=False)
+
+
+def suggestions_page(suggestions: list[rules.Suggestion], apps: list[App], on_remove, on_details) -> Gtk.Widget:
     if not suggestions:
         return Adw.StatusPage(icon_name=APP_ID, title="Nothing to Suggest")
     page = Adw.PreferencesPage()
@@ -53,13 +76,9 @@ def suggestions_page(suggestions: list[rules.Suggestion], on_remove) -> Gtk.Widg
         found = [s for s in suggestions if s.kind == kind]
         if not found:
             continue
-        group = Adw.PreferencesGroup(title=title, description=CHECK_NOTE if found[0].uncertain else "")
+        group = Adw.PreferencesGroup(title=title, description=HINTS[kind])
         for suggestion in found:
-            row = _row(suggestion.target, suggestion.reason, suggestion.bytes_freed)
-            button = Gtk.Button(label="Remove", valign=Gtk.Align.CENTER, sensitive=bool(suggestion.command))
-            button.connect("clicked", lambda _, s=suggestion: on_remove(s))
-            row.add_suffix(button)
-            group.add(row)
+            group.add(_suggestion_row(suggestion, apps, on_remove, on_details))
         page.add(group)
     return page
 
