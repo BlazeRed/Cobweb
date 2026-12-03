@@ -26,6 +26,10 @@
       <default>'#deddda'</default>
       <summary>Color of the local source, as #rrggbb</summary>
     </key>
+    <key name="extra-colors" type="a{ss}">
+      <default>{}</default>
+      <summary>Colors of other sources, as name and #rrggbb</summary>
+    </key>
     <key name="never-suggest" type="as">
       <default>[]</default>
       <summary>Apps never suggested for removal, as source:package</summary>
@@ -38,6 +42,10 @@
       </choices>
       <default>'name'</default>
       <summary>Order of the app list</summary>
+    </key>
+    <key name="show-unremovable" type="b">
+      <default>true</default>
+      <summary>List also the apps Cobweb cannot remove</summary>
     </key>
     <key name="snapshot-before-remove" type="b">
       <default>false</default>

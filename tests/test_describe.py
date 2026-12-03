@@ -1,6 +1,7 @@
 import unittest
 
 from cobweb.core import describe
+from cobweb.core.models import App
 
 
 class ParseTest(unittest.TestCase):
@@ -19,6 +20,10 @@ class ParseTest(unittest.TestCase):
                "<p>See <em>places</em>.</p><p xml:lang='it'>No</p><ul><li>Offline</li></ul></description></component>")
         self.assertEqual(describe.parse_metainfo(xml), "Maps\n\nSee places.\n\n• Offline")
         self.assertEqual(describe.parse_metainfo(""), "")
+
+    def test_path_of_snap(self):
+        app = App("x_x", "X", "snap", "x", "1", None, "system", "")
+        self.assertEqual(describe.find_path(app), "/snap/x/current")
 
 
 if __name__ == "__main__":

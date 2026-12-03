@@ -17,6 +17,11 @@ def done(stdout="", code=0, stderr=""):
 
 
 class AppCommandTest(unittest.TestCase):
+    def test_why_not_matches_command(self):
+        web = app("local", exec_="chrome --app-id=a", is_web_app=True)
+        self.assertIn("web app", remove.why_not(web))
+        self.assertIn("by hand", remove.why_not(app("local", exec_="/opt/x/x")))
+
     def test_appimage_in_home_is_trashed(self):
         path = f"{Path.home()}/Apps/My Tool.AppImage"
         self.assertEqual(remove.app_command(app("local", exec_=f'"{path}" %U')), ("gio", "trash", path))

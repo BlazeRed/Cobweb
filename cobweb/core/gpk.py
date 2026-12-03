@@ -2,6 +2,7 @@
 
 import json
 import os
+import shlex
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -87,6 +88,15 @@ def _is_web_app(entry: dict) -> bool:
     return entry["source"] == "local" and "--app-id=" in command and "chrom" in command
 
 
+def _is_appimage(command: str) -> bool:
+    """gpk reports AppImages as "local": only the program's name tells."""
+    try:
+        words = shlex.split(command)
+    except ValueError:
+        return False
+    return any(word.casefold().endswith(".appimage") for word in words)
+
+
 def load_apps(apps_text: str) -> list[App]:
     """Turn `gpk apps --json` into visible apps."""
     apps = []
@@ -95,6 +105,9 @@ def load_apps(apps_text: str) -> list[App]:
             continue
         is_web_app = _is_web_app(entry)
         package = entry.get("package", "")
+        source = entry["source"]
+        if source == "local" and not is_web_app and _is_appimage(entry.get("exec", "")):
+            source = "appimage"
         # gpk omits the size (or reports "?") when it does not know it. For a PWA
         # it reports the whole browser, but the app itself takes no real space.
         size = 0 if is_web_app else entry.get("size_bytes")
@@ -104,7 +117,7 @@ def load_apps(apps_text: str) -> list[App]:
             App(
                 desktop_id=entry["desktop_id"],
                 name=entry["name"],
-                source=entry["source"],
+                source=source,
                 package=package,
                 version=entry.get("version", ""),
                 size_bytes=size,

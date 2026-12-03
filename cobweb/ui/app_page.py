@@ -32,6 +32,10 @@ class AppPage(Adw.NavigationPage):
         button.set_sensitive(bool(remove.app_command(app)))
         button.connect("clicked", lambda _: on_remove(app))
 
+        reason = remove.why_not(app)
+        blocked = Adw.PreferencesGroup(title="Why It Cannot Be Removed", visible=bool(reason))
+        blocked.add(Adw.ActionRow(title=reason, use_markup=False))
+
         why = Adw.PreferencesGroup(title="Why It Is Suggested", visible=bool(reasons))
         for reason in reasons:
             why.add(Adw.ActionRow(title=reason, use_markup=False))
@@ -54,10 +58,12 @@ class AppPage(Adw.NavigationPage):
             ("Version", app.version),
             ("Size", size),
             ("Installed", f"{app.install_date:%Y-%m-%d}" if app.install_date else "Unknown"),
-            ("Location", app.location),
         ):
             if value:
                 package.add(_row(title, value))
+        self._path = _row("Location", "Looking up…")
+        package.add(self._path)
+        threading.Thread(target=self._find_path, args=(app,), daemon=True).start()
 
         use = Adw.PreferencesGroup(title="Usage")
         use.add(_row("Last used", usage.last_used_label(app)))
@@ -71,7 +77,7 @@ class AppPage(Adw.NavigationPage):
         keeping.add(keep)
 
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=24)
-        for widget in (icon, name, button, why, self._about, keeping, package, use):
+        for widget in (icon, name, button, blocked, why, self._about, keeping, package, use):
             box.append(widget)
         view = Adw.ToolbarView(content=layout.scrolled(box))
         view.add_top_bar(Adw.HeaderBar(show_title=False))
@@ -88,6 +94,13 @@ class AppPage(Adw.NavigationPage):
     def _show_description(self, text: str) -> None:
         self._text.set_label(text)
         self._about.set_visible(True)
+
+    def _find_path(self, app: App) -> None:
+        try:
+            path = describe.find_path(app)
+        except Exception:  # the page must not stay on "Looking up…"
+            path = ""
+        GLib.idle_add(self._path.set_subtitle, path or "Unknown")
 
     def _find_repo(self, package: str) -> None:
         try:

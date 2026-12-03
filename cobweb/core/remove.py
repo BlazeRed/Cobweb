@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from fnmatch import fnmatch
 from pathlib import Path
 
-from cobweb.core import facts, gpk, host, rules
+from cobweb.core import facts, gpk, host, inventory, rules
 from cobweb.core.models import App
 
 
@@ -35,14 +35,31 @@ def _appimage(app: App) -> str | None:
 
 
 def app_command(app: App) -> tuple[str, ...]:
-    """Empty when Cobweb cannot remove the app safely (web app, manual install)."""
-    if app.is_web_app:
+    """Empty when Cobweb cannot remove the app safely; why_not() says why."""
+    if app.is_web_app or _is_protected_name(app.package):
         return ()
     if app.source in ("local", "appimage"):
         # ponytail: AppImages only; /opt and other manual installs are often root-owned, so no trash.
         path = _appimage(app)
         return ("gio", "trash", path) if path else ()
     return rules.removal_command(app.source, app.package)
+
+
+def why_not(app: App) -> str:
+    """Why app_command() is empty, for the user. Empty when the app can be removed."""
+    if app_command(app):
+        return ""
+    if app.is_web_app:
+        return "This is a web app. Remove it from the browser that installed it."
+    if _is_protected_name(app.package):
+        return "Your system needs it, so Cobweb never removes it."
+    if app.source == "appimage":
+        return "Cobweb only moves AppImage files in your home folder to the Trash. This one is somewhere else."
+    if app.source == "local":
+        return "It was installed by hand, so Cobweb does not know which files belong to it."
+    if app.source not in inventory.SOURCES:
+        return f"Cobweb does not know how to remove {app.source} apps yet."
+    return "The package it belongs to is unknown."
 
 
 def parse_apt_simulation(text: str) -> tuple[str, ...]:
@@ -57,8 +74,12 @@ def _output(argv: list[str]) -> str:
     return result.stdout
 
 
+def _is_protected_name(name: str) -> bool:
+    return any(fnmatch(name.partition(":")[0], p) for p in rules.PROTECTED)
+
+
 def _refuse_protected(names) -> None:
-    found = sorted({n for n in names if any(fnmatch(n.partition(":")[0], p) for p in rules.PROTECTED)})
+    found = sorted({n for n in names if _is_protected_name(n)})
     if found:
         raise RemoveError(f"This would remove protected software: {', '.join(found)}")
 

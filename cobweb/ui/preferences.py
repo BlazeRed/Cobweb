@@ -62,7 +62,7 @@ def _style_row(settings: Gio.Settings) -> Adw.ComboRow:
     return row
 
 
-def dialog(settings: Gio.Settings, names: dict[str, str]) -> Adw.PreferencesDialog:
+def dialog(settings: Gio.Settings, names: dict[str, str], extra: list[str]) -> Adw.PreferencesDialog:
     days = Adw.SpinRow.new_with_range(1, 3650, 1)
     days.set_title("Unused after")
     days.set_subtitle("Days without use")
@@ -87,7 +87,7 @@ def dialog(settings: Gio.Settings, names: dict[str, str]) -> Adw.PreferencesDial
 
     page = Adw.PreferencesPage()
     for group in (
-        suggestions, _ignored_group(settings, names), removing, appearance, source_colors.preferences_group(settings),
+        suggestions, _ignored_group(settings, names), removing, appearance, source_colors.preferences_group(settings, extra),
         updates,
     ):
         page.add(group)

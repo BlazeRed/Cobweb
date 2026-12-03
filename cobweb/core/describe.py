@@ -1,11 +1,11 @@
-"""A short text about one app, from what is already installed. No network."""
+"""A short text about one app and where it lives, from what is installed. No network."""
 
 import re
 import textwrap
 import xml.etree.ElementTree as ElementTree
 from pathlib import Path
 
-from cobweb.core import facts, host
+from cobweb.core import facts, host, usage
 from cobweb.core.models import App
 
 MAX_LENGTH = 1200
@@ -74,6 +74,23 @@ def _launcher_comment(app: App) -> str:
     for folder in reversed(facts._desktop_dirs()):
         if found := re.search(r"^Comment=(.+)$", _output(["cat", f"{folder}/{name}"]), re.MULTILINE):
             return found[1].strip()
+    return ""
+
+
+def find_path(app: App) -> str:
+    """Slow. The app's folder (flatpak, snap) or program, else its launcher file. Empty if unknown."""
+    if app.source == "flatpak" and app.package:
+        return _output(["flatpak", "info", "--show-location", app.package]).strip()
+    if app.source == "snap" and app.package:
+        return f"/snap/{app.package}/current"
+    if program := usage._executable(app):
+        if found := _output(["sh", "-c", 'command -v -- "$1"', "sh", program]).strip():
+            return found
+    # Web apps and wrappers like `env` have no program of their own.
+    name = f"{app.desktop_id.removesuffix('.desktop')}.desktop"
+    for folder in reversed(facts._desktop_dirs()):
+        if host.run(["test", "-f", f"{folder}/{name}"]).returncode == 0:
+            return f"{folder}/{name}"
     return ""
 
 
