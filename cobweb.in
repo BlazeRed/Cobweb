@@ -3,6 +3,9 @@ import sys
 
 sys.path.insert(1, "@PKGDATADIR@")
 
+import cobweb  # noqa: E402
 from cobweb.main import main  # noqa: E402
+
+cobweb.VERSION = "@VERSION@"
 
 sys.exit(main())

@@ -4,6 +4,8 @@ Cobweb is a GNOME app for Ubuntu. It lists every installed app with its source (
 
 > **Work in progress.** Not ready for use yet.
 
+![Cobweb suggestions page](data/screenshots/suggestions.png)
+
 ## Development
 
 Requirements: `flatpak-builder` and the GNOME 51 SDK.

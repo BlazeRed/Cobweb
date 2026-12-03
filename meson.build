@@ -11,6 +11,7 @@ configure_file(
   configuration: {
     'PYTHON': python.full_path(),
     'PKGDATADIR': pkgdatadir,
+    'VERSION': meson.project_version(),
   },
   install: true,
   install_dir: get_option('bindir'),

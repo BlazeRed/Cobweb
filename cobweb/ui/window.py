@@ -5,12 +5,14 @@ from pathlib import Path
 
 from gi.repository import Adw, Gio, GLib, GObject, Gtk
 
+import cobweb
 from cobweb.core import facts, gpk, install, inventory, remove, rules
 from cobweb.ui import pages, remove_dialog
 from cobweb.ui.app_page import AppPage
 from cobweb.ui.app_row import SOURCE_NAMES, AppRow
 
 GPK_URL = "https://github.com/neur0map/glazepkg"
+REPO_URL = "https://github.com/BlazeRed/Cobweb"
 SORT_LABELS = {"name": "Name", "size": "Largest first", "last-used": "Least recently used"}
 # (key, title). Keys that are sources filter the app list.
 PAGES = [("suggestions", "Suggestions"), ("all", "All apps"), ("runtimes", "Runtimes")]
@@ -35,7 +37,8 @@ class CobwebWindow(Adw.ApplicationWindow):
         self._found = None
         self._settings = Gio.Settings(schema_id=application.get_application_id())
         self._settings.connect("changed::unused-days", lambda *_: self._on_unused_days_changed())
-        for name, handler in (("save-list", self._save_list), ("preferences", self._show_preferences)):
+        for name, handler in (("save-list", self._save_list), ("preferences", self._show_preferences),
+                              ("about", self._show_about)):
             action = Gio.SimpleAction(name=name)
             action.connect("activate", lambda *_, handler=handler: handler())
             self.add_action(action)
@@ -68,6 +71,7 @@ class CobwebWindow(Adw.ApplicationWindow):
         menu = Gio.Menu()
         menu.append("Save List…", "win.save-list")
         menu.append("Preferences", "win.preferences")
+        menu.append("About Cobweb", "win.about")
         header = Adw.HeaderBar()
         header.pack_end(Gtk.MenuButton(
             icon_name="open-menu-symbolic", tooltip_text="Main Menu", menu_model=menu, primary=True
@@ -183,6 +187,19 @@ class CobwebWindow(Adw.ApplicationWindow):
         dialog = Adw.PreferencesDialog()
         dialog.add(page)
         dialog.present(self)
+
+    def _show_about(self):
+        about = Adw.AboutDialog(
+            application_name="Cobweb", application_icon=self.get_application().get_application_id(),
+            developer_name="BlazeRed", version=cobweb.VERSION, license_type=Gtk.License.GPL_3_0,
+            website=REPO_URL, issue_url=f"{REPO_URL}/issues",
+        )
+        about.add_link("gpk Source Code", GPK_URL)
+        about.add_legal_section(
+            "gpk (glazepkg)", "Made by neur0map. Cobweb runs it as a separate program.",
+            Gtk.License.CUSTOM, "Licensed under the GNU General Public License version 3.",
+        )
+        about.present(self)
 
     def _on_unused_days_changed(self):
         if self._state == "ready":

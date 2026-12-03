@@ -10,6 +10,11 @@ install_data(
 
 install_data(app_id + '.gschema.xml', install_dir: get_option('datadir') / 'glib-2.0/schemas')
 
+install_data(
+  'icons/hicolor/symbolic/apps' / app_id + '-symbolic.svg',
+  install_dir: get_option('datadir') / 'icons/hicolor/symbolic/apps',
+)
+
 desktop_file_validate = find_program('desktop-file-validate', required: false)
 if desktop_file_validate.found()
   test('validate-desktop', desktop_file_validate, args: [desktop_file])

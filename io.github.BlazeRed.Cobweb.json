@@ -32,7 +32,8 @@
             "build-dir",
             "repo",
             "PLAN.md",
-            "IMPLEMENTATION.md"
+            "IMPLEMENTATION.md",
+            "data/screenshots"
           ]
         }
       ]
