@@ -10,6 +10,9 @@ class CssTest(unittest.TestCase):
         self.assertNotIn("snap", text)
         self.assertNotIn("other", text)
 
+    def test_light_style_darkens_text(self):
+        self.assertIn("color: #737373;", colors.css({"apt": "#ffffff"}, dark=False))
+
 
 if __name__ == "__main__":
     unittest.main()

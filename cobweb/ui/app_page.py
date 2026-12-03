@@ -4,7 +4,7 @@ import threading
 
 from gi.repository import Adw, GLib, Gtk
 
-from cobweb.core import remove, repo, usage
+from cobweb.core import describe, remove, repo, rules, usage
 from cobweb.core.models import App
 from cobweb.ui import icons
 from cobweb.ui.app_row import SOURCE_NAMES
@@ -23,7 +23,7 @@ def _row(title: str, value: str) -> Adw.ActionRow:
 
 
 class AppPage(Adw.NavigationPage):
-    def __init__(self, app: App, reasons: list[str], on_remove):
+    def __init__(self, app: App, reasons: list[str], on_remove, ignored: bool, on_ignore):
         super().__init__(title=app.name)
         icon = Gtk.Image(pixel_size=96)
         icons.set_app_icon(icon, app.icon)
@@ -35,6 +35,12 @@ class AppPage(Adw.NavigationPage):
         why = Adw.PreferencesGroup(title="Why It Is Suggested", visible=bool(reasons))
         for reason in reasons:
             why.add(Adw.ActionRow(title=reason, use_markup=False))
+
+        # Hidden until a description is found.
+        self._text = Gtk.Label(wrap=True, xalign=0, selectable=True, css_classes=["card", "command"])
+        self._about = Adw.PreferencesGroup(title="About", visible=False)
+        self._about.add(self._text)
+        threading.Thread(target=self._find_description, args=(app,), daemon=True).start()
 
         package = Adw.PreferencesGroup()
         package.add(_row("Source", SOURCE_NAMES.get(app.source, app.source)))
@@ -58,13 +64,31 @@ class AppPage(Adw.NavigationPage):
         if app.usage_source:
             use.add(_row("Based on", USAGE_SOURCES.get(app.usage_source, app.usage_source)))
 
+        keep = Adw.SwitchRow(title="Never suggest removing", active=ignored)
+        keep.connect("notify::active", lambda *_: on_ignore(keep.get_active()))
+        # Only what Cobweb can remove is ever suggested.
+        keeping = Adw.PreferencesGroup(visible=bool(rules.removal_command(app.source, app.package)))
+        keeping.add(keep)
+
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=24, margin_top=24, margin_bottom=24,
                       margin_start=12, margin_end=12)
-        for widget in (icon, name, button, why, package, use):
+        for widget in (icon, name, button, why, self._about, keeping, package, use):
             box.append(widget)
         view = Adw.ToolbarView(content=Gtk.ScrolledWindow(child=Adw.Clamp(child=box)))
         view.add_top_bar(Adw.HeaderBar(show_title=False))
         self.set_child(view)
+
+    def _find_description(self, app: App) -> None:
+        try:
+            text = describe.find(app)
+        except Exception:  # the page works without a description
+            return
+        if text:
+            GLib.idle_add(self._show_description, text)
+
+    def _show_description(self, text: str) -> None:
+        self._text.set_label(text)
+        self._about.set_visible(True)
 
     def _find_repo(self, package: str) -> None:
         try:

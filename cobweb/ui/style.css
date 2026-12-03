@@ -13,5 +13,5 @@
 .sidebar-row { padding: 6px 4px; }
 .summary { padding: 20px; }
 .item-row { padding: 8px 12px; }
-.remove-button { background: alpha(@red_1, 0.16); color: @red_1; }
-.remove-button:hover { background: alpha(@red_1, 0.26); }
+.remove-button { background: alpha(@destructive_bg_color, 0.16); color: @destructive_color; }
+.remove-button:hover { background: alpha(@destructive_bg_color, 0.26); }

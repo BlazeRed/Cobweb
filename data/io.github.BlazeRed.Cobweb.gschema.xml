@@ -26,5 +26,31 @@
       <default>'#deddda'</default>
       <summary>Color of the local source, as #rrggbb</summary>
     </key>
+    <key name="never-suggest" type="as">
+      <default>[]</default>
+      <summary>Apps never suggested for removal, as source:package</summary>
+    </key>
+    <key name="sort-order" type="s">
+      <choices>
+        <choice value="name"/>
+        <choice value="size"/>
+        <choice value="last-used"/>
+      </choices>
+      <default>'name'</default>
+      <summary>Order of the app list</summary>
+    </key>
+    <key name="snapshot-before-remove" type="b">
+      <default>false</default>
+      <summary>Tick the snapshot box in the Remove dialog</summary>
+    </key>
+    <key name="color-scheme" type="s">
+      <choices>
+        <choice value="system"/>
+        <choice value="light"/>
+        <choice value="dark"/>
+      </choices>
+      <default>'dark'</default>
+      <summary>Light or dark style</summary>
+    </key>
   </schema>
 </schemalist>

@@ -151,12 +151,30 @@ def duplicates(groups: list[list[App]], apps: list[App]) -> list[Suggestion]:
     return suggestions
 
 
-def suggest(apps: list[App], facts: Facts, now: datetime | None = None, days: int = UNUSED_DAYS) -> list[Suggestion]:
+def suggest(apps: list[App], facts: Facts, now: datetime | None = None, days: int = UNUSED_DAYS,
+            ignored: tuple[str, ...] = ()) -> list[Suggestion]:
+    """ignored holds "source:package" keys the user never wants suggested."""
     now = now or datetime.now().astimezone()
     groups = removable(apps, facts)
     # A runtime that is also a protected name (snapd) is never suggested.
     runtimes = [s for s in orphan_runtimes(facts) if not any(fnmatch(s.target, p) for p in PROTECTED)]
-    return runtimes + old_revisions(facts) + unused(groups, facts.installed_before, now, days) + duplicates(groups, apps)
+    found = runtimes + old_revisions(facts) + unused(groups, facts.installed_before, now, days) + duplicates(groups, apps)
+    # A prefix match, so old revisions of an ignored snap go too.
+    commands = [removal_command(*key.split(":", 1)) for key in ignored if ":" in key]
+    return [s for s in found if not any(c and s.command[:len(c)] == c for c in commands)]
+
+
+def app_for(suggestion: Suggestion, apps: list[App]) -> tuple[App | None, bool]:
+    """The app a suggestion is about, and whether it removes that app itself.
+
+    An old snap revision belongs to an app (for its icon) but does not remove it.
+    """
+    matches = [
+        app for app in apps
+        if (command := removal_command(app.source, app.package)) and suggestion.command[:len(command)] == command
+    ]
+    app = next((a for a in matches if a.name == suggestion.target), matches[0] if matches else None)
+    return app, app is not None and removal_command(app.source, app.package) == suggestion.command
 
 
 def reasons_for(app: App, suggestions: list[Suggestion]) -> list[str]:

@@ -17,8 +17,12 @@ def follow(settings: Gio.Settings, display: Gdk.Display) -> None:
     """Style the pills and dots now and again on every settings change."""
     provider = Gtk.CssProvider()
 
+    style = Adw.StyleManager.get_default()
+
     def load(*_):
-        provider.load_from_string(colors.css({s: settings.get_string(_key(s)) for s in SOURCES}))
+        provider.load_from_string(colors.css({s: settings.get_string(_key(s)) for s in SOURCES}, style.get_dark()))
+
+    style.connect("notify::dark", load)
 
     settings.connect("changed", load)
     load()

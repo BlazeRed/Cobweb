@@ -15,6 +15,28 @@ def app(name, source="apt", package=None, size=100, last_used=None, usage_source
     )
 
 
+class IgnoredTest(unittest.TestCase):
+    def test_ignored_apps_and_their_revisions_are_not_suggested(self):
+        found = rules.suggest(
+            [app("keep", "snap", last_used=OLD), app("other", "snap", last_used=OLD)],
+            facts.Facts(old_revisions=[facts.SnapRevision("keep", "10", 5)]), now=NOW, ignored=("snap:keep", "junk"),
+        )
+        self.assertEqual([s.target for s in found], ["other"])
+
+
+class AppForTest(unittest.TestCase):
+    def test_every_source_finds_its_app(self):
+        for source in ("apt", "snap", "flatpak"):
+            one = app("tool", source)
+            suggestion = rules.Suggestion("unused", "tool", "", 0, rules.removal_command(source, one.package))
+            self.assertEqual(rules.app_for(suggestion, [one]), (one, True), source)
+
+    def test_old_revision_belongs_to_app_but_does_not_remove_it(self):
+        one = app("tool", "snap")
+        command = (*rules.removal_command("snap", one.package), "--revision=1")
+        self.assertEqual(rules.app_for(rules.Suggestion("old-revision", "x", "", 0, command), [one]), (one, False))
+
+
 class SourceTest(unittest.TestCase):
     def test_source_comes_from_command(self):
         for source, expected in (("apt", "apt"), ("snap", "snap"), ("flatpak", "flatpak"), ("local", "")):

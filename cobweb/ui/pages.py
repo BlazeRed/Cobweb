@@ -56,10 +56,7 @@ def _summary(suggestions: list[rules.Suggestion]) -> Adw.PreferencesGroup:
 def _suggestion_row(suggestion: rules.Suggestion, apps: list[App], on_remove, on_details) -> Gtk.ListBoxRow:
     """The row's `open` shows the app details; None when there are none."""
     command = suggestion.command
-    # An old snap revision borrows the app's icon but has no details of its own.
-    matches = [a for a in apps if command and rules.removal_command(a.source, a.package) == command[:4]]
-    app = next((a for a in matches if a.name == suggestion.target), matches[0] if matches else None)
-    is_app = app is not None and rules.removal_command(app.source, app.package) == command
+    app, is_app = rules.app_for(suggestion, apps)
     item = ItemRow(
         app.icon if app else "application-x-addon", suggestion.target, suggestion.reason, suggestion.source,
         GLib.format_size(suggestion.bytes_freed),

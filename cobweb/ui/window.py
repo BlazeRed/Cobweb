@@ -7,7 +7,7 @@ from gi.repository import Adw, Gio, GLib, GObject, Gtk
 
 import cobweb
 from cobweb.core import facts, gpk, install, inventory, remove, rules
-from cobweb.ui import layout, pages, pointer, remove_dialog, source_colors
+from cobweb.ui import layout, pages, pointer, preferences, remove_dialog, source_colors
 from cobweb.ui.app_page import AppPage
 from cobweb.ui.app_row import app_row
 
@@ -38,14 +38,18 @@ class CobwebWindow(Adw.ApplicationWindow):
     def __init__(self, application):
         super().__init__(application=application, title="Cobweb", default_width=1100, default_height=700)
         self._source = None
-        self._order = "name"
         self._counts = {}
         self._suggestions = []
         self._apps = []
         self._removing = False
         self._found = None
         self._settings = Gio.Settings(schema_id=application.get_application_id())
-        self._settings.connect("changed::unused-days", lambda *_: self._on_unused_days_changed())
+        self._order = self._settings.get_string("sort-order")
+        for key in ("unused-days", "never-suggest"):
+            self._settings.connect(f"changed::{key}", lambda _, key: self._on_rules_changed(key))
+        self._settings.connect("changed::sort-order", lambda *_: self._on_sort_changed())
+        self.add_action(self._settings.create_action("sort-order"))
+        preferences.follow_style(self._settings)
         source_colors.follow(self._settings, self.get_display())
         for name, handler in (("save-list", self._save_list), ("preferences", self._show_preferences),
                               ("about", self._show_about)):
@@ -149,12 +153,9 @@ class CobwebWindow(Adw.ApplicationWindow):
         self._search.connect("search-changed", lambda _: self._filter.changed(Gtk.FilterChange.DIFFERENT))
         self._search.set_key_capture_widget(self._stack)  # not while a details page is open
 
-        sort_action = Gio.SimpleAction.new_stateful("sort", GLib.VariantType("s"), GLib.Variant("s", self._order))
-        sort_action.connect("change-state", self._on_sort_changed)
-        self.add_action(sort_action)
         menu = Gio.Menu()
         for order in inventory.SORT_ORDERS:
-            menu.append(SORT_LABELS[order], f"win.sort::{order}")
+            menu.append(SORT_LABELS[order], f"win.sort-order::{order}")
 
         self._search_box = Adw.Clamp(child=self._search, maximum_size=400)
         self._sort_button = Gtk.MenuButton(
@@ -181,7 +182,12 @@ class CobwebWindow(Adw.ApplicationWindow):
         self._show_details(self._sorted.get_item(position).app)
 
     def _show_details(self, app):
-        self._navigation.push(AppPage(app, rules.reasons_for(app, self._suggestions), self._remove_app))
+        key = preferences.ignore_key(app.source, app.package)
+        self._navigation.push(AppPage(
+            app, rules.reasons_for(app, self._suggestions), self._remove_app,
+            ignored=key in self._settings.get_strv("never-suggest"),
+            on_ignore=lambda ignored: preferences.set_ignored(self._settings, key, ignored),
+        ))
 
     def _remove_app(self, app):
         command = remove.app_command(app)
@@ -195,7 +201,10 @@ class CobwebWindow(Adw.ApplicationWindow):
         if self._removing:  # one removal, one dialog at a time
             return
         self._removing = True
-        remove_dialog.start(self, title, size, make_plan, self._on_removal_finished)
+        remove_dialog.start(
+            self, title, size, make_plan, self._on_removal_finished,
+            snapshot_default=self._settings.get_boolean("snapshot-before-remove"),
+        )
 
     def _on_removal_finished(self, changed):
         self._removing = False
@@ -222,18 +231,8 @@ class CobwebWindow(Adw.ApplicationWindow):
         remove_dialog.in_thread(lambda: inventory.export(target), saved)
 
     def _show_preferences(self):
-        days = Adw.SpinRow.new_with_range(1, 3650, 1)
-        days.set_title("Unused after")
-        days.set_subtitle("Days without use")
-        self._settings.bind("unused-days", days, "value", Gio.SettingsBindFlags.DEFAULT)
-        group = Adw.PreferencesGroup(title="Suggestions")
-        group.add(days)
-        page = Adw.PreferencesPage()
-        page.add(group)
-        page.add(source_colors.preferences_group(self._settings))
-        dialog = Adw.PreferencesDialog()
-        dialog.add(page)
-        dialog.present(self)
+        names = {preferences.ignore_key(app.source, app.package): app.name for app in self._apps}
+        preferences.dialog(self._settings, names).present(self)
 
     def _show_about(self):
         about = Adw.AboutDialog(
@@ -248,9 +247,11 @@ class CobwebWindow(Adw.ApplicationWindow):
         )
         about.present(self)
 
-    def _on_unused_days_changed(self):
+    def _on_rules_changed(self, key):
         if self._state == "ready":
-            self._navigation.pop_to_page(self._list_page)
+            # The never-suggest switch is on the details page: stay there.
+            if key == "unused-days":
+                self._navigation.pop_to_page(self._list_page)
             self._show_suggestions()
 
     def _compare(self, first, second, *_):
@@ -269,9 +270,8 @@ class CobwebWindow(Adw.ApplicationWindow):
         self._filter.changed(Gtk.FilterChange.DIFFERENT)
         self._show_list()
 
-    def _on_sort_changed(self, action, value):
-        action.set_state(value)
-        self._order = value.get_string()
+    def _on_sort_changed(self):
+        self._order = self._settings.get_string("sort-order")
         self._sorter.changed(Gtk.SorterChange.DIFFERENT)
 
     def _show_list(self):
@@ -319,7 +319,10 @@ class CobwebWindow(Adw.ApplicationWindow):
 
     def _show_suggestions(self):
         """Also runs when the threshold changes: the rules are pure and fast."""
-        self._suggestions = rules.suggest(self._apps, self._found, days=self._settings.get_int("unused-days"))
+        self._suggestions = rules.suggest(
+            self._apps, self._found, days=self._settings.get_int("unused-days"),
+            ignored=tuple(self._settings.get_strv("never-suggest")),
+        )
         self._replace_page("suggestions", pages.suggestions_page(
             self._suggestions, self._apps, self._remove_suggestion, self._show_details
         ))

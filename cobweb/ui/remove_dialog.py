@@ -30,7 +30,7 @@ def show_error(window, heading: str, message: str) -> None:
     dialog.present(window)
 
 
-def _preview(title: str, size: int | None, planned: remove.Plan) -> tuple[Adw.AlertDialog, Gtk.CheckButton]:
+def _preview(title: str, size: int | None, planned: remove.Plan, save: bool) -> tuple[Adw.AlertDialog, Gtk.CheckButton]:
     size = planned.bytes_freed if planned.bytes_freed is not None else size
     lines = [f"Frees about {GLib.format_size(size)}." if size else "", planned.note]
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
@@ -42,7 +42,7 @@ def _preview(title: str, size: int | None, planned: remove.Plan) -> tuple[Adw.Al
         label=shlex.join(planned.command), wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, selectable=True, xalign=0,
         css_classes=["monospace", "card", "command"],
     ))
-    snapshot = Gtk.CheckButton(label="First save a list of installed packages (gpk snapshot)")
+    snapshot = Gtk.CheckButton(label="First save a list of installed packages (gpk snapshot)", active=save)
     box.append(snapshot)
     dialog = Adw.AlertDialog(heading=f"Remove {title}?", body=" ".join(filter(None, lines)), extra_child=box)
     dialog.add_response("cancel", "Cancel")
@@ -54,7 +54,7 @@ def _preview(title: str, size: int | None, planned: remove.Plan) -> tuple[Adw.Al
     return dialog, snapshot
 
 
-def start(window, title: str, size: int | None, make_plan, finished) -> None:
+def start(window, title: str, size: int | None, make_plan, finished, snapshot_default: bool = False) -> None:
     """make_plan() returns a remove.Plan. finished(removed) is always called once."""
 
     def planned_(planned, error):
@@ -62,7 +62,7 @@ def start(window, title: str, size: int | None, make_plan, finished) -> None:
             show_error(window, f"Cannot Remove {title}", str(error))
             finished(False)
             return
-        dialog, snapshot = _preview(title, size, planned)
+        dialog, snapshot = _preview(title, size, planned, snapshot_default)
         dialog.connect("response", answered, planned, snapshot)
         dialog.present(window)
 
