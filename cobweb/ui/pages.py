@@ -6,6 +6,7 @@ from cobweb.core import rules
 from cobweb.core.facts import Runtime
 from cobweb.core.models import App
 from cobweb.ui.app_row import ItemRow
+from cobweb.ui.layout import groups_page
 
 APP_ID = "io.github.BlazeRed.Cobweb"
 # Group titles in display order; "no-recent-use" is the separate, uncertain group.
@@ -52,7 +53,8 @@ def _summary(suggestions: list[rules.Suggestion]) -> Adw.PreferencesGroup:
     return group
 
 
-def _suggestion_row(suggestion: rules.Suggestion, apps: list[App], on_remove, on_details) -> Adw.PreferencesRow:
+def _suggestion_row(suggestion: rules.Suggestion, apps: list[App], on_remove, on_details) -> Gtk.ListBoxRow:
+    """The row's `open` shows the app details; None when there are none."""
     command = suggestion.command
     # An old snap revision borrows the app's icon but has no details of its own.
     matches = [a for a in apps if command and rules.removal_command(a.source, a.package) == command[:4]]
@@ -64,30 +66,35 @@ def _suggestion_row(suggestion: rules.Suggestion, apps: list[App], on_remove, on
         on_remove=(lambda: on_remove(suggestion)) if command else None,
         on_details=(lambda: on_details(app)) if is_app else None,
     )
-    return Adw.PreferencesRow(child=item, activatable=False)
+    row = Gtk.ListBoxRow(child=item, activatable=is_app)
+    row.open = (lambda: on_details(app)) if is_app else None
+    return row
 
 
 def suggestions_page(suggestions: list[rules.Suggestion], apps: list[App], on_remove, on_details) -> Gtk.Widget:
     if not suggestions:
         return Adw.StatusPage(icon_name=APP_ID, title="Nothing to Suggest")
-    page = Adw.PreferencesPage()
-    page.add(_summary(suggestions))
+    groups = [_summary(suggestions)]
     for kind, title in KINDS.items():
         found = [s for s in suggestions if s.kind == kind]
         if not found:
             continue
         group = Adw.PreferencesGroup(title=title, description=HINTS[kind])
+        # Our own list: a PreferencesGroup does not report clicks on plain rows.
+        rows = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, css_classes=["boxed-list"])
+        rows.connect("row-activated", lambda _, row: row.open())
         for suggestion in found:
-            group.add(_suggestion_row(suggestion, apps, on_remove, on_details))
-        page.add(group)
-    return page
+            rows.append(_suggestion_row(suggestion, apps, on_remove, on_details))
+        group.add(rows)
+        groups.append(group)
+    return groups_page(groups)
 
 
 def runtimes_page(runtimes: list[Runtime], names: dict[str, str]) -> Gtk.Widget:
     """names maps package to app name; other users keep their package name."""
     if not runtimes:
         return Adw.StatusPage(icon_name=APP_ID, title="No Runtimes Found")
-    page = Adw.PreferencesPage()
+    groups = []
     for source, title in (("flatpak", "Flatpak"), ("snap", "Snap")):
         found = sorted((r for r in runtimes if r.source == source), key=lambda r: (bool(r.users), r.name))
         if not found:
@@ -99,5 +106,5 @@ def runtimes_page(runtimes: list[Runtime], names: dict[str, str]) -> Gtk.Widget:
             if not users:
                 row.add_prefix(Gtk.Label(label="unused", valign=Gtk.Align.CENTER, css_classes=["source-pill", "snap"]))
             group.add(row)
-        page.add(group)
-    return page
+        groups.append(group)
+    return groups_page(groups)

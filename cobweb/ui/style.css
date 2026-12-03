@@ -1,26 +1,15 @@
-.app-row { padding: 8px 6px; }
 .source-pill {
   border-radius: 99px;
   padding: 2px 8px;
   font-size: smaller;
   font-weight: bold;
 }
-.source-pill.apt { background: alpha(@orange_3, 0.25); color: @orange_1; }
-.source-pill.snap { background: alpha(@yellow_3, 0.25); color: @yellow_1; }
-.source-pill.flatpak { background: alpha(@blue_3, 0.25); color: @blue_1; }
-.source-pill.appimage { background: alpha(@green_3, 0.25); color: @green_1; }
-.source-pill.local { background: alpha(@light_5, 0.2); color: @light_3; }
 
 .command {
   padding: 12px;
 }
 
 .source-dot { min-width: 10px; min-height: 10px; margin: 0 3px; border-radius: 99px; }
-.source-dot.apt { background: @orange_1; }
-.source-dot.snap { background: @yellow_1; }
-.source-dot.flatpak { background: @blue_1; }
-.source-dot.appimage { background: @green_1; }
-.source-dot.local { background: @light_3; }
 .sidebar-row { padding: 6px 4px; }
 .summary { padding: 20px; }
 .item-row { padding: 8px 12px; }

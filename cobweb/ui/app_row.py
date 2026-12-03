@@ -1,4 +1,4 @@
-"""One app in the list. The ListView reuses rows, so bind() sets every value."""
+"""The row used for apps and suggestions."""
 
 from gi.repository import GLib, Gtk, Pango
 
@@ -19,7 +19,7 @@ class ItemRow(Gtk.Box):
     """Icon, name and reason, source, size, Remove and an optional details arrow."""
 
     def __init__(self, icon, name, detail, source, size, on_remove=None, on_details=None):
-        super().__init__(spacing=12, css_classes=["app-row", "item-row"])
+        super().__init__(spacing=12, css_classes=["item-row"])
         image = Gtk.Image(pixel_size=32)
         icons.set_app_icon(image, icon)
         titles = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER, hexpand=True)
@@ -47,32 +47,14 @@ class ItemRow(Gtk.Box):
             self.append(widget)
 
 
-class AppRow(Gtk.Box):
-    # Not an Adw.ActionRow: libadwaita allows those only inside a Gtk.ListBox.
-    def __init__(self, on_remove):
-        super().__init__(spacing=12, css_classes=["app-row"])
-        self._icon = Gtk.Image(pixel_size=32)
-        self._name = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END)
-        self._version = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END, css_classes=["caption", "dim-label"])
-        titles = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER, hexpand=True)
-        titles.append(self._name)
-        titles.append(self._version)
-        self._pill = Gtk.Label(valign=Gtk.Align.CENTER, width_chars=8, css_classes=["source-pill"])
-        self._size = Gtk.Label(xalign=1, width_chars=9, css_classes=["numeric"])
-        self._last_used = Gtk.Label(xalign=1, width_chars=22, css_classes=["dim-label", "numeric"])
-        self._app = None
-        self._remove = Gtk.Button(label="Remove", valign=Gtk.Align.CENTER)
-        self._remove.connect("clicked", lambda _: on_remove(self._app))
-        for widget in (self._icon, titles, self._pill, self._size, self._last_used, self._remove):
-            self.append(widget)
-
-    def bind(self, app: App) -> None:
-        self._app = app
-        self._remove.set_sensitive(bool(remove.app_command(app)))
-        self._name.set_label(app.name)
-        self._version.set_label(app.version)
-        self._version.set_visible(bool(app.version))
-        icons.set_app_icon(self._icon, app.icon)
-        set_pill(self._pill, app.source)
-        self._size.set_label("?" if app.size_bytes is None else GLib.format_size(app.size_bytes))
-        self._last_used.set_label(usage.last_used_label(app))
+def app_row(app: App, on_remove, on_details) -> Gtk.ListBoxRow:
+    used = usage.last_used_label(app)
+    if app.last_used:
+        used = f"Last used {used}"
+    item = ItemRow(
+        app.icon, app.name, " · ".join(filter(None, (app.version, used))), app.source,
+        "?" if app.size_bytes is None else GLib.format_size(app.size_bytes),
+        on_remove=(lambda: on_remove(app)) if remove.app_command(app) else None,
+        on_details=lambda: on_details(app),
+    )
+    return Gtk.ListBoxRow(child=item)

@@ -6,5 +6,25 @@
       <default>90</default>
       <summary>Days without use before an app counts as unused</summary>
     </key>
+    <key name="color-apt" type="s">
+      <default>'#ffbe6f'</default>
+      <summary>Color of the apt source, as #rrggbb</summary>
+    </key>
+    <key name="color-snap" type="s">
+      <default>'#f9f06b'</default>
+      <summary>Color of the snap source, as #rrggbb</summary>
+    </key>
+    <key name="color-flatpak" type="s">
+      <default>'#99c1f1'</default>
+      <summary>Color of the flatpak source, as #rrggbb</summary>
+    </key>
+    <key name="color-appimage" type="s">
+      <default>'#8ff0a4'</default>
+      <summary>Color of the appimage source, as #rrggbb</summary>
+    </key>
+    <key name="color-local" type="s">
+      <default>'#deddda'</default>
+      <summary>Color of the local source, as #rrggbb</summary>
+    </key>
   </schema>
 </schemalist>

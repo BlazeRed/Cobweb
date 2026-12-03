@@ -7,9 +7,9 @@ from gi.repository import Adw, Gio, GLib, GObject, Gtk
 
 import cobweb
 from cobweb.core import facts, gpk, install, inventory, remove, rules
-from cobweb.ui import pages, remove_dialog
+from cobweb.ui import layout, pages, pointer, remove_dialog, source_colors
 from cobweb.ui.app_page import AppPage
-from cobweb.ui.app_row import AppRow
+from cobweb.ui.app_row import app_row
 
 GPK_URL = "https://github.com/neur0map/glazepkg"
 REPO_URL = "https://github.com/BlazeRed/Cobweb"
@@ -46,6 +46,7 @@ class CobwebWindow(Adw.ApplicationWindow):
         self._found = None
         self._settings = Gio.Settings(schema_id=application.get_application_id())
         self._settings.connect("changed::unused-days", lambda *_: self._on_unused_days_changed())
+        source_colors.follow(self._settings, self.get_display())
         for name, handler in (("save-list", self._save_list), ("preferences", self._show_preferences),
                               ("about", self._show_about)):
             action = Gio.SimpleAction(name=name)
@@ -61,8 +62,8 @@ class CobwebWindow(Adw.ApplicationWindow):
         self._sorted = Gtk.SortListModel(model=self._filtered, sorter=self._sorter)
 
         split = Adw.NavigationSplitView(sidebar=self._build_sidebar(), content=self._build_content())
-        self.toasts = Adw.ToastOverlay(child=split)
-        self.set_content(self.toasts)
+        self.set_content(split)
+        pointer.show_hand(self)
         self._sidebar_list.select_row(self._sidebar_list.get_row_at_index(0))
         self._load()
 
@@ -111,14 +112,12 @@ class CobwebWindow(Adw.ApplicationWindow):
             ))
 
     def _build_content(self):
-        factory = Gtk.SignalListItemFactory()
-        factory.connect("setup", lambda _, list_item: list_item.set_child(AppRow(self._remove_app)))
-        factory.connect("bind", lambda _, list_item: list_item.get_child().bind(list_item.get_item().app))
-        app_list = Gtk.ListView(
-            model=Gtk.NoSelection(model=self._sorted), factory=factory, show_separators=True,
-            single_click_activate=True,
+        # ponytail: ListBox builds every row; go back to ListView if there are thousands of apps.
+        app_list = Gtk.ListBox(
+            selection_mode=Gtk.SelectionMode.NONE, valign=Gtk.Align.START, css_classes=["boxed-list"]
         )
-        app_list.connect("activate", self._on_app_activated)
+        app_list.bind_model(self._sorted, lambda item: app_row(item.app, self._remove_app, self._show_details))
+        app_list.connect("row-activated", lambda _, row: self._on_app_activated(row.get_index()))
 
         self._error = Adw.StatusPage(icon_name="dialog-error-symbolic")
         self._install_button = Gtk.Button(css_classes=["pill", "suggested-action"])
@@ -131,9 +130,18 @@ class CobwebWindow(Adw.ApplicationWindow):
         self._error.set_child(buttons)
 
         self._stack = Gtk.Stack()
-        self._stack.add_named(Adw.Spinner(), "loading")
+        loading = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL, spacing=18, valign=Gtk.Align.CENTER,
+            margin_start=24, margin_end=24,
+        )
+        loading.append(Adw.Spinner(width_request=48, height_request=48, halign=Gtk.Align.CENTER))
+        self._loading_title = Gtk.Label(wrap=True, justify=Gtk.Justification.CENTER, css_classes=["title-2"])
+        self._loading_step = Gtk.Label(wrap=True, justify=Gtk.Justification.CENTER, css_classes=["dim-label"])
+        loading.append(self._loading_title)
+        loading.append(self._loading_step)
+        self._stack.add_named(loading, "loading")
         self._stack.add_named(self._error, "error")
-        self._stack.add_named(Gtk.ScrolledWindow(child=app_list), "list")
+        self._stack.add_named(layout.scrolled(app_list), "list")
         self._stack.add_named(Adw.StatusPage(icon_name="edit-find-symbolic", title="No Apps Found"), "empty")
         self._sorted.connect("items-changed", lambda *_: self._show_list())
 
@@ -163,11 +171,13 @@ class CobwebWindow(Adw.ApplicationWindow):
         # Details pages are pushed on top; the list keeps its search and scroll position.
         self._navigation = Adw.NavigationView()
         self._navigation.add(self._list_page)
-        self._content_page = Adw.NavigationPage(title="All Apps", child=self._navigation)
+        # Around the content only, so toasts are centred on it and not on the sidebar too.
+        self.toasts = Adw.ToastOverlay(child=self._navigation)
+        self._content_page = Adw.NavigationPage(title="All Apps", child=self.toasts)
         self._state = "loading"
         return self._content_page
 
-    def _on_app_activated(self, _, position):
+    def _on_app_activated(self, position):
         self._show_details(self._sorted.get_item(position).app)
 
     def _show_details(self, app):
@@ -220,6 +230,7 @@ class CobwebWindow(Adw.ApplicationWindow):
         group.add(days)
         page = Adw.PreferencesPage()
         page.add(group)
+        page.add(source_colors.preferences_group(self._settings))
         dialog = Adw.PreferencesDialog()
         dialog.add(page)
         dialog.present(self)
@@ -280,14 +291,21 @@ class CobwebWindow(Adw.ApplicationWindow):
             name = "list" if self._sorted.get_n_items() else "empty"
         self._stack.set_visible_child_name(name)
 
-    def _load(self, fresh=False):
+    def _show_loading(self, title, step):
+        self._loading_title.set_label(title)
+        self._loading_step.set_label(step)
         self._state = "loading"
         self._show_list()
+
+    def _load(self, fresh=False):
+        title = "Scanning Again…" if fresh else "Looking for Your Apps…"
+        self._show_loading(title, "Reading installed apps, their size and last use.")
         threading.Thread(target=self._load_worker, args=(fresh,), daemon=True).start()
 
     def _load_worker(self, fresh):
         try:
             apps = inventory.load(fresh)
+            GLib.idle_add(self._loading_step.set_label, "Checking runtimes and old versions.")
             found = facts.collect(apps)
         except Exception as error:  # anything else would leave the spinner forever
             GLib.idle_add(self._on_load_failed, error)
@@ -324,8 +342,7 @@ class CobwebWindow(Adw.ApplicationWindow):
         self._show_list()
 
     def _install_gpk(self):
-        self._state = "loading"
-        self._show_list()
+        self._show_loading("Downloading gpk…", "From its releases page on GitHub.")
         threading.Thread(target=self._install_worker, daemon=True).start()
 
     def _install_worker(self):
