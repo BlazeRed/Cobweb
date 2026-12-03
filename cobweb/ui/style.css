@@ -22,3 +22,4 @@
 .source-dot.appimage { background: @green_1; }
 .source-dot.local { background: @light_3; }
 .sidebar-row { padding: 6px 4px; }
+.summary { padding: 20px; }

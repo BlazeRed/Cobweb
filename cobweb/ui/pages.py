@@ -24,16 +24,21 @@ def _row(title: str, subtitle: str, size: int) -> Adw.ActionRow:
 
 
 def _summary(suggestions: list[rules.Suggestion]) -> Adw.PreferencesGroup:
-    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_top=18, margin_bottom=18)
+    """Large icon on the left, reclaimable size and counts beside it."""
     uncertain = sum(1 for s in suggestions if s.uncertain)
-    box.append(Gtk.Image(icon_name=APP_ID, pixel_size=64))
-    box.append(Gtk.Label(label=GLib.format_size(rules.total_bytes(suggestions)), css_classes=["title-1"]))
-    box.append(Gtk.Label(label="can be freed", css_classes=["dim-label"]))
+    certain = len(suggestions) - uncertain
+    text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, valign=Gtk.Align.CENTER, hexpand=True)
+    lines = [
+        (GLib.format_size(rules.total_bytes(suggestions)), ["title-1"]),
+        (f"can be freed · {certain} suggestion{'' if certain == 1 else 's'}", ["dim-label"]),
+    ]
     if uncertain:
-        box.append(Gtk.Label(label=f"{uncertain} more apps to check", css_classes=["caption", "dim-label"]))
-    card = Gtk.Box(css_classes=["card"])
-    box.set_hexpand(True)
-    card.append(box)
+        lines.append((f"{uncertain} more to check, not counted", ["caption", "dim-label"]))
+    for label, classes in lines:
+        text.append(Gtk.Label(label=label, xalign=0, wrap=True, css_classes=classes))
+    card = Gtk.Box(spacing=20, css_classes=["card", "summary"])
+    card.append(Gtk.Image(icon_name=APP_ID, pixel_size=96))
+    card.append(text)
     group = Adw.PreferencesGroup()
     group.add(card)
     return group
