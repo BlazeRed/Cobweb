@@ -32,6 +32,31 @@ class AppCommandTest(unittest.TestCase):
         self.assertEqual(remove.app_command(app("local", exec_="chrome --app-id=a", is_web_app=True)), ())
 
 
+class ForceTest(unittest.TestCase):
+    def test_only_the_protected_list_can_be_forced(self):
+        self.assertTrue(remove.can_force(app("apt", "gdm3")))
+        self.assertEqual(remove.app_command(app("apt", "gdm3")), ())
+        for package in ("apt", "dpkg", "io.github.BlazeRed.Cobweb"):
+            self.assertFalse(remove.can_force(app("flatpak", package)), package)
+        self.assertFalse(remove.can_force(app("apt", "vlc")))
+        self.assertFalse(remove.can_force(app("local", "gdm3", exec_="/opt/x")))
+
+    def test_forced_apt_reports_protected(self):
+        outputs = [done("Remv vlc [3]\nRemv gdm3 [1]\n"), done("10\n5\n")]
+        with mock.patch.object(host, "run", side_effect=outputs):
+            with mock.patch("cobweb.core.gpk.find", return_value="gpk"):
+                planned = remove.plan(PlanTest.APT, force=True)
+        self.assertEqual(planned.protected, ("gdm3",))
+        self.assertTrue(planned.offer_snapshot)
+
+    def test_cascade_on_apt_or_dpkg_is_never_forced(self):
+        for package in ("apt", "dpkg:amd64"):
+            with mock.patch.object(host, "run", return_value=done(f"Remv vlc [3]\nRemv {package} [1]\n")):
+                with self.assertRaises(remove.RemoveError) as caught:
+                    remove.plan(PlanTest.APT, force=True)
+            self.assertNotIsInstance(caught.exception, remove.ProtectedError)
+
+
 class PlanTest(unittest.TestCase):
     APT = ("pkexec", "apt-get", "remove", "-y", "vlc")
 

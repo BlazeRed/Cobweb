@@ -232,21 +232,26 @@ class CobwebWindow(Adw.ApplicationWindow):
             on_ignore=lambda ignored: preferences.set_ignored(self._settings, key, ignored),
         ))
 
-    def _remove_app(self, app):
-        command = remove.app_command(app)
-        self._remove(app.name, app.size_bytes, lambda: remove.plan(remove.with_launcher(command, app.desktop_id)))
+    def _remove_app(self, app, force=False):
+        command = remove.app_command(app, force)
+
+        def make_plan(forced=force):
+            return remove.plan(remove.with_launcher(command, app.desktop_id), force=forced)
+
+        self._remove(app.name, app.size_bytes, make_plan, lambda: make_plan(forced=True))
 
     def _remove_suggestion(self, suggestion):
         apps = self._apps if suggestion.kind == "orphan-runtime" else None
         self._remove(suggestion.target, suggestion.bytes_freed, lambda: remove.plan(suggestion.command, apps))
 
-    def _remove(self, title, size, make_plan):
+    def _remove(self, title, size, make_plan, make_forced_plan=None):
         if self._removing:  # one removal, one dialog at a time
             return
         self._removing = True
         remove_dialog.start(
             self, title, size, make_plan, self._on_removal_finished,
             snapshot_default=self._settings.get_boolean("snapshot-before-remove"),
+            make_forced_plan=make_forced_plan,
         )
 
     def _on_removal_finished(self, changed):

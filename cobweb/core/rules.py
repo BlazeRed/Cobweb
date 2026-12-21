@@ -14,6 +14,8 @@ PROTECTED = (
     "gnome-software", "ubuntu-desktop*", "snapd", "snap-store", "flatpak", "apt", "dpkg",
     "io.github.BlazeRed.Cobweb", "firmware-updater", "snapd-desktop-integration",
 )
+# Protected even when the user forces a removal: losing these cannot be undone from here.
+NEVER_FORCE = ("apt", "dpkg", "io.github.BlazeRed.Cobweb")
 # Desktop file categories of system tools.
 SYSTEM_CATEGORIES = {"System", "Settings"}
 

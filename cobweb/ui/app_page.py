@@ -35,6 +35,10 @@ class AppPage(Adw.NavigationPage):
         reason = remove.why_not(app)
         blocked = Adw.PreferencesGroup(title="Why It Cannot Be Removed", visible=bool(reason))
         blocked.add(Adw.ActionRow(title=reason, use_markup=False))
+        if remove.can_force(app):
+            force = Gtk.Button(label="Force Remove…", valign=Gtk.Align.CENTER, css_classes=["destructive-action"])
+            force.connect("clicked", lambda _: on_remove(app, force=True))
+            blocked.set_header_suffix(force)
 
         why = Adw.PreferencesGroup(title="Why It Is Suggested", visible=bool(reasons))
         for reason in reasons:
