@@ -39,6 +39,15 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.0" date="2026-12-21">
+      <description>
+        <p>Force the removal of protected apps.</p>
+        <ul>
+          <li>Protected apps can be removed after you type the package name. apt, dpkg and Cobweb stay protected.</li>
+          <li>Runtimes and old copies of snaps show their version.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.2.0" date="2026-12-03">
       <description>
         <p>Clearer app list and details.</p>
